@@ -1,0 +1,144 @@
+{
+  "tyl": "2.0",
+  "id": "n-0001",
+  "rol": "N",
+  "ad": "Son karar",
+  "aciklama": "Bir turun tüm S önerilerini toplar. Açık kısıtları uygular, aynı kaynaktan gelen kanıtı tek sayar, öğrenilmiş risk sınırını uygular, ölçütleri ağırlıklarıyla puanlar ve kurallara göre uygula / bekle / bilgi iste / yeniden değerlendir kararı verir. Yalnızca 'uygula' kararı uygulamaya komut olarak gider.",
+  "kanallar": {
+    "dinle": [
+      "n.oneri",
+      "n.degerlendir"
+    ],
+    "yayinla": [
+      {
+        "kanal": "y.istek",
+        "dongu_siniri": 2
+      },
+      "uygulama.cikis"
+    ]
+  },
+  "ayarlar": {
+    "esik_uygula": 0.05,
+    "risk_ust_sinir": 0.8,
+    "kesif_risk_siniri": 0.5,
+    "kesif_kanit_siniri": 2,
+    "yeniden_siniri": 2,
+    "kuyruk_siniri": 500
+  },
+  "akis": {
+    "oneri": [
+      {
+        "op": "oneri_topla"
+      }
+    ],
+    "degerlendir": [
+      {
+        "op": "kisit_uygula",
+        "kisitlar": []
+      },
+      {
+        "op": "koken_birlestir"
+      },
+      {
+        "op": "risk_esigi_uygula",
+        "ust_sinir": "$ayar.risk_ust_sinir"
+      },
+      {
+        "op": "olcut_puanla",
+        "agirliklar": {
+          "katki": 1.0,
+          "risk": 0.6,
+          "maliyet": 0.3,
+          "belirsizlik": 0.1,
+          "destek": 0.1,
+          "zaman": 0
+        }
+      },
+      {
+        "op": "kesif_belirle",
+        "risk_siniri": "$ayar.kesif_risk_siniri",
+        "kanit_siniri": "$ayar.kesif_kanit_siniri"
+      },
+      {
+        "op": "karar_sec",
+        "kurallar": [
+          {
+            "eger": {
+              "sol": "$aday_sayisi",
+              "op": "==",
+              "sag": 0
+            },
+            "karar": "bilgi_iste",
+            "gerekce": "uygulanabilir seçenek kalmadı"
+          },
+          {
+            "eger": {
+              "sol": "$en_iyi.skor",
+              "op": ">=",
+              "sag": "$ayar.esik_uygula"
+            },
+            "karar": "uygula",
+            "secim": "en_iyi",
+            "gerekce": "en yüksek puanlı seçenek eşiği geçti"
+          },
+          {
+            "eger": {
+              "ve": [
+                {
+                  "sol": "$ertelenen_var",
+                  "op": "==",
+                  "sag": true
+                },
+                {
+                  "sol": "$tur.yeniden_sayisi",
+                  "op": "<",
+                  "sag": "$ayar.yeniden_siniri"
+                }
+              ]
+            },
+            "karar": "yeniden",
+            "gerekce": "eşiği geçen yok; henüz değerlendirilmemiş seçenekler var"
+          },
+          {
+            "eger": {
+              "sol": "$kesif_var",
+              "op": "==",
+              "sag": true
+            },
+            "karar": "uygula",
+            "secim": "kesif",
+            "gerekce": "bilinen iyi seçenek yok; riski düşük ve en az denenmiş seçenek deneniyor"
+          },
+          {
+            "eger": {
+              "sol": "$tur.hedef.bekleyebilir",
+              "op": "==",
+              "sag": false
+            },
+            "karar": "uygula",
+            "secim": "en_iyi",
+            "gerekce": "uygulama beklemeye izin vermiyor; eşiği geçmese de en iyi seçenek uygulanıyor"
+          },
+          {
+            "eger": {
+              "sol": "$en_iyi.eksik_var",
+              "op": "==",
+              "sag": true
+            },
+            "karar": "bilgi_iste",
+            "gerekce": "eşiği geçen yok ve eksik bilgi var"
+          }
+        ],
+        "varsayilan": "bekle"
+      },
+      {
+        "op": "gerekce_kaydet"
+      },
+      {
+        "op": "komut_gonder",
+        "kanal": "uygulama.cikis",
+        "istek_kanali": "y.istek"
+      }
+    ]
+  }
+}
