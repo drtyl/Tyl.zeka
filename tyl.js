@@ -35,6 +35,7 @@
   const SISTEM_KAYNAK_KANALLARI = {
     "uygulama.giris": "uygulamadan gelen paketler (tyl.js -> G)",
     "h.ogren": "eşleşmiş gerçek sonuçlar (tyl.js sonuç eşleştirici -> H)",
+    "h.bakim": "hafıza bakımı (tyl.js zamanlayıcı -> H)",
     "n.degerlendir": "tamamlanan değerlendirme turu (tyl.js -> N)"
   };
   const SISTEM_HEDEF_KANALLARI = {
@@ -95,6 +96,36 @@
     const o = ozellikler || {};
     return Object.keys(o).sort().filter(function (k) { return o[k] !== null && o[k] !== undefined; })
       .map(function (k) { return k + "=" + JSON.stringify(o[k]); }).join("&");
+  }
+
+  // Bakımın "gereksiz" bulduğu ayrıntılar bu hedef/temsil için durumdan çıkarılır.
+  // Yalnızca özelliklerden kurulan anahtarlar için geçerlidir; uygulamanın kendi verdiği durum_anahtari'na dokunulmaz.
+  function etkinDurum(v, hedef, temsil, durum_anahtari, ozellikler) {
+    const yok = (v.yok_sayilan && v.yok_sayilan[hedef + "|" + temsil]) || [];
+    const oz = ozellikler || {};
+    if (!yok.length || durum_anahtari !== durumAnahtari(oz)) return { anahtar: durum_anahtari, ozellikler: oz };
+    const kalan = {};
+    Object.keys(oz).forEach(function (k) { if (yok.indexOf(k) < 0) kalan[k] = oz[k]; });
+    return { anahtar: durumAnahtari(kalan), ozellikler: kalan };
+  }
+  // İki öğrenilmiş değerin farkı gürültüden büyük mü? (fark > en küçük anlamlı fark VE fark > 2 × standart hata)
+  // Sonuçlar tutarlıysa küçük ama düzenli farklar da ayırt edilir (ör. yaklaşmak +0.1, uzaklaşmak −0.1).
+  function ayirtEdilir(a, b, enKucuk) {
+    const fark = Math.abs(a.ort - b.ort);
+    const se = Math.sqrt((a.n > 1 ? a.m2 / (a.n - 1) : 0.25) / a.n + (b.n > 1 ? b.m2 / (b.n - 1) : 0.25) / b.n);
+    return fark > enKucuk && fark > 2 * se;
+  }
+  // "a=1&b=\"x\"" -> {a:1, b:"x"}; çözülemezse null
+  function anahtarCoz(a) {
+    if (a === "") return {};
+    const o = {};
+    const parcalar = a.split("&");
+    for (let i = 0; i < parcalar.length; i++) {
+      const j = parcalar[i].indexOf("=");
+      if (j < 1) return null;
+      try { o[parcalar[i].slice(0, j)] = JSON.parse(parcalar[i].slice(j + 1)); } catch (e) { return null; }
+    }
+    return durumAnahtari(o) === a ? o : null;
   }
 
   // ------------------------------------------------------------------
@@ -238,7 +269,9 @@
 
   // ---- H: hafıza (sorgu: okuma; kaydet/ogren: denetimli yazma) ----
   islem("aday_getir", ["H"], { tarama: { tur: "sayi", zorunlu: true } }, function (c, p) {
-    const s = c.baglam.sorgu, v = c.baglam.veri, ad = [];
+    const s0 = c.baglam.sorgu, v = c.baglam.veri, ad = [];
+    const ed = etkinDurum(v, s0.hedef, s0.temsil, s0.durum_anahtari, s0.ozellikler);
+    const s = c.baglam.sorgu = Object.assign({}, s0, { durum_anahtari: ed.anahtar, ozellikler: ed.ozellikler });
     const bk = s.hedef + "|" + s.temsil + "|" + s.durum_anahtari;
     const tam = v.degerler[bk] && v.degerler[bk][s.secenek_anahtari];
     if (tam) ad.push({ id: tam.id, tip: "deger_tam", kayit: tam, zaman: tam.son });
@@ -345,9 +378,10 @@
       r.son = c.sistem._saat();
       degisim.push({ id: r.id, anahtar: ust + " / " + alt, once: once, sonra: { n: r.n, ort: r.ort, risk: (r.risk_a + r.risk_b) ? r.risk_a / (r.risk_a + r.risk_b) : null } });
     }
-    guncelle(v.degerler, k.hedef + "|" + k.temsil + "|" + k.durum_anahtari, k.secenek_anahtari);
+    const ed = etkinDurum(v, k.hedef, k.temsil, k.durum_anahtari, k.ozellikler);
+    guncelle(v.degerler, k.hedef + "|" + k.temsil + "|" + ed.anahtar, k.secenek_anahtari);
     if (p.ozellik_aktarimi) {
-      Object.keys(k.ozellikler || {}).forEach(function (f) {
+      Object.keys(k.ozellikler || {}).forEach(function (f) {         // yok sayılan ayrıntılar da izlenir (geri alma için)
         guncelle(v.ozellik_degerleri, k.hedef + "|" + k.temsil + "|" + f + "=" + JSON.stringify(k.ozellikler[f]), k.secenek_anahtari);
       });
     }
@@ -372,6 +406,172 @@
     kal.n++;
     kal.hata_ort += (Math.abs(s.katki - k.tahmin.beklenen) - kal.hata_ort) / kal.n;
   });
+  // ---- H: BAKIM (gerekli / gereksiz ayrıntı düzenlemesi) ----
+  // Bakımı tetikleyen sayaç: her öğrenmede artar, aralık dolunca H'ye "bakim" mesajı gider
+  islem("bakim_planla", ["H"], { aralik: { tur: "sayi", zorunlu: true } }, function (c, p) {
+    const v = c.baglam.veri;
+    v.bakim_sayaci = (v.bakim_sayaci || 0) + 1;
+    if (v.bakim_sayaci >= p.aralik) { v.bakim_sayaci = 0; c.sistem._bakimIste("aralik"); }
+  });
+  // Bir ayrıntı (özellik) sonucu değiştiriyor mu?
+  // Yalnızca o ayrıntıda farklı olan durum çiftlerinde, aynı seçeneğin öğrenilmiş değerleri karşılaştırılır.
+  // Farklar küçükse ve yeterli karşılaştırma varsa ayrıntı "gereksiz", büyükse "onemli", azsa "belirsiz".
+  islem("ozellik_onemi_olc", ["H"], { min_n: { tur: "sayi", zorunlu: true }, min_karsilastirma: { tur: "sayi", zorunlu: true },
+                                      esik: { tur: "sayi", zorunlu: true } }, function (c, p) {
+    const v = c.baglam.veri;
+    v.ozellik_onemi = v.ozellik_onemi || {};
+    const gruplar = {};                                  // hedef|temsil -> [{oz, secenekler}]
+    Object.keys(v.degerler).forEach(function (bk) {
+      const i1 = bk.indexOf("|"), i2 = bk.indexOf("|", i1 + 1);
+      const ht = bk.slice(0, i2), oz = anahtarCoz(bk.slice(i2 + 1));
+      if (!oz) return;
+      (gruplar[ht] = gruplar[ht] || []).push({ oz: oz, s: v.degerler[bk] });
+    });
+    const sonuc = [];
+    Object.keys(gruplar).forEach(function (ht) {
+      const durumlar = gruplar[ht], ozellikler = {};
+      durumlar.forEach(function (d) { Object.keys(d.oz).forEach(function (f) { ozellikler[f] = true; }); });
+      Object.keys(ozellikler).forEach(function (f) {
+        const kume = {};                                 // f dışındaki her şey aynı olan durumlar
+        durumlar.forEach(function (d) {
+          if (!(f in d.oz)) return;
+          const geri = {}; Object.keys(d.oz).forEach(function (k) { if (k !== f) geri[k] = d.oz[k]; });
+          (kume[durumAnahtari(geri)] = kume[durumAnahtari(geri)] || []).push(d);
+        });
+        let karsilastirma = 0, farkTop = 0, farkMax = 0, ayirt = 0;
+        Object.keys(kume).forEach(function (g) {
+          const l = kume[g];
+          if (l.length < 2) return;
+          const secenekler = {};
+          l.forEach(function (d) { Object.keys(d.s).forEach(function (sk) { if (d.s[sk].n >= p.min_n) (secenekler[sk] = secenekler[sk] || []).push(d.s[sk]); }); });
+          Object.keys(secenekler).forEach(function (sk) {
+            const o = secenekler[sk].slice().sort(function (a, b) { return a.ort - b.ort; });
+            if (o.length < 2) return;
+            const en = o[o.length - 1], ez = o[0], fark = en.ort - ez.ort;
+            karsilastirma += o.length - 1; farkTop += fark * (o.length - 1); farkMax = Math.max(farkMax, fark);   // k durum = k-1 karşılaştırma
+            if (ayirtEdilir(en, ez, p.esik)) ayirt++;
+          });
+        });
+        const ort = karsilastirma ? farkTop / karsilastirma : null;
+        // Tek bir net fark bile ayrıntının önemli olduğunu gösterir. "Gereksiz" demek için hem yeterli
+        // karşılaştırma hem de hiçbirinde ayırt edilebilir fark olmaması gerekir.
+        let durum = "belirsiz";
+        if (ayirt > 0) durum = "onemli";
+        else if (karsilastirma >= p.min_karsilastirma) durum = "gereksiz";
+        v.ozellik_onemi[ht + "|" + f] = { durum: durum, ort_fark: ort, en_buyuk_fark: farkMax, karsilastirma: karsilastirma, ayirt_edilen: ayirt, zaman: c.sistem._saat() };
+        sonuc.push({ ozellik: ht + "|" + f, durum: durum, karsilastirma: karsilastirma, en_buyuk_fark: farkMax });
+      });
+    });
+    c.baglam.onem = sonuc;
+  });
+  // Yok sayılan bir ayrıntı sonradan sonucu değiştiriyor görünürse geri alınır (erken unutmaya karşı güvence).
+  // Ayrıntının değerleri arasında aynı seçenek için ayırt edilebilir fark varsa ayrıntı yeniden durumun parçası olur.
+  islem("yok_sayilan_denetle", ["H"], { min_n: { tur: "sayi", zorunlu: true }, esik: { tur: "sayi", zorunlu: true } }, function (c, p) {
+    const v = c.baglam.veri, geri = [];
+    Object.keys(v.yok_sayilan || {}).forEach(function (ht) {
+      v.yok_sayilan[ht] = v.yok_sayilan[ht].filter(function (f) {
+        const onEk = ht + "|" + f + "=", secenekler = {};
+        Object.keys(v.ozellik_degerleri).forEach(function (ok) {
+          if (ok.indexOf(onEk) !== 0) return;
+          Object.keys(v.ozellik_degerleri[ok]).forEach(function (sk) {
+            const r = v.ozellik_degerleri[ok][sk];
+            if (r.n >= p.min_n) (secenekler[sk] = secenekler[sk] || []).push(r);
+          });
+        });
+        const onemli = Object.keys(secenekler).some(function (sk) {
+          const o = secenekler[sk].slice().sort(function (a, b) { return a.ort - b.ort; });
+          return o.length > 1 && ayirtEdilir(o[o.length - 1], o[0], p.esik);
+        });
+        if (onemli) {
+          geri.push(ht + "|" + f);
+          if (v.ozellik_onemi && v.ozellik_onemi[ht + "|" + f]) v.ozellik_onemi[ht + "|" + f].durum = "onemli";
+          return false;
+        }
+        return true;
+      });
+    });
+    c.baglam.geri_alinan = geri;
+  });
+  // Gereksiz ayrıntıda farklı olan durumlar tek kayıtta birleşir; o ayrıntı bundan sonra durumdan çıkarılır
+  islem("durum_birlestir", ["H"], {}, function (c) {
+    const v = c.baglam.veri;
+    v.yok_sayilan = v.yok_sayilan || {};
+    let birlesen = 0;
+    const yeni = [];
+    Object.keys(v.ozellik_onemi || {}).forEach(function (anahtar) {
+      if (v.ozellik_onemi[anahtar].durum !== "gereksiz") return;
+      const j = anahtar.lastIndexOf("|"), ht = anahtar.slice(0, j), f = anahtar.slice(j + 1);
+      const l = v.yok_sayilan[ht] = v.yok_sayilan[ht] || [];
+      if (l.indexOf(f) >= 0) return;
+      l.push(f); yeni.push(anahtar);
+      Object.keys(v.degerler).forEach(function (bk) {
+        if (bk.indexOf(ht + "|") !== 0) return;
+        const oz = anahtarCoz(bk.slice(ht.length + 1));
+        if (!oz || !(f in oz)) return;
+        delete oz[f];
+        const hedefBk = ht + "|" + durumAnahtari(oz);
+        const kaynak = v.degerler[bk];
+        delete v.degerler[bk];
+        const h = v.degerler[hedefBk] = v.degerler[hedefBk] || {};
+        Object.keys(kaynak).forEach(function (sk) {
+          const a = kaynak[sk], b = h[sk];
+          if (!b) { h[sk] = a; return; }
+          const n = a.n + b.n, d = a.ort - b.ort;
+          const birlesik = { id: a.n >= b.n ? a.id : b.id, n: n, ort: n ? (a.n * a.ort + b.n * b.ort) / n : 0,
+            m2: a.m2 + b.m2 + (n ? d * d * a.n * b.n / n : 0), risk_a: a.risk_a + b.risk_a, risk_b: a.risk_b + b.risk_b, son: Math.max(a.son, b.son) };
+          h[sk] = birlesik;
+          birlesen++;
+        });
+      });
+      // Ayrıntının tek başına istatistiği silinmez: yok sayılsa da izlenmeye devam eder, gerekirse geri alınır
+    });
+    c.baglam.birlesen = birlesen;
+    c.baglam.yeni_gereksiz = yeni;
+  });
+  // Değer tablosuna işlenmiş sıradan deneyimler silinir. Korunanlar: sürprizler, istenmeyen sonuçlar,
+  // faydası yüksek olanlar ve en yeniler. Aynı durum+seçenek+sonuç tekrarları tek kayda sayaçla iner.
+  islem("deneyim_ozetle", ["H"], { surpriz: { tur: "sayi", zorunlu: true }, fayda_esigi: { tur: "sayi", zorunlu: true }, en_yeni: { tur: "sayi", zorunlu: true } },
+    function (c, p) {
+      const v = c.baglam.veri, d = v.deneyimler;
+      const sinir = d.length - p.en_yeni;
+      const goruldu = {}, kalan = [];
+      let silinen = 0, birlesen = 0;
+      d.forEach(function (e, i) {
+        if (i >= sinir) { kalan.push(e); return; }
+        const s = e.sonuc || {};
+        const surpriz = e.tahmin && typeof s.katki === "number" && Math.abs(s.katki - e.tahmin.beklenen) > p.surpriz;
+        const koru = s.durum === "bilinmiyor" || s.istenmeyen === true || surpriz || (v.fayda[e.id] || 0) >= p.fayda_esigi;
+        if (!koru) { delete v.fayda[e.id]; silinen++; return; }
+        const imza = e.hedef + "|" + e.durum_anahtari + "|" + e.secenek_anahtari + "|" + s.durum + "|" + s.istenmeyen + "|" + (typeof s.katki === "number" ? s.katki.toFixed(2) : "");
+        if (goruldu[imza]) { goruldu[imza].tekrar = (goruldu[imza].tekrar || 1) + 1; delete v.fayda[e.id]; birlesen++; return; }
+        goruldu[imza] = e; kalan.push(e);
+      });
+      v.deneyimler = kalan;
+      c.baglam.ozet = { silinen: silinen, birlesen: birlesen, kalan: kalan.length };
+    });
+  // Az denenmiş ve uzun süredir kullanılmayan değer kayıtları atılır
+  islem("deger_buda", ["H"], { min_n: { tur: "sayi", zorunlu: true }, yas_ms: { tur: "sayi", zorunlu: true } }, function (c, p) {
+    const v = c.baglam.veri, simdi = c.sistem._saat();
+    let silinen = 0;
+    [v.degerler, v.ozellik_degerleri].forEach(function (tablo) {
+      Object.keys(tablo).forEach(function (u) {
+        Object.keys(tablo[u]).forEach(function (s) {
+          const r = tablo[u][s];
+          if (r.n < p.min_n && simdi - r.son > p.yas_ms) { delete tablo[u][s]; delete v.fayda[r.id]; silinen++; }
+        });
+        if (!Object.keys(tablo[u]).length) delete tablo[u];
+      });
+    });
+    c.baglam.budanan = silinen;
+  });
+  islem("bakim_raporu", ["H"], {}, function (c) {
+    const b = c.baglam;
+    const r = { onem: b.onem || [], yeni_gereksiz: b.yeni_gereksiz || [], geri_alinan: b.geri_alinan || [], birlesen_kayit: b.birlesen || 0,
+                deneyim: b.ozet || null, budanan: b.budanan || 0, bayt: JSON.stringify(b.veri).length };
+    c.baglam.veri.son_bakim = { zaman: c.sistem._saat(), ozet: r };
+    c.sistem._kayit("bakim", r);
+  });
+
   islem("kapasite_uygula", ["H"], { deneyim: { tur: "sayi", zorunlu: true }, gozlem: { tur: "sayi", zorunlu: true }, deger: { tur: "sayi", zorunlu: true } },
     function (c, p) {
       const v = c.baglam.veri;
@@ -541,12 +741,17 @@
     const kal = b && b.kalibrasyon && b.kalibrasyon.n ? 1 + b.kalibrasyon.hata_ort : 1;   // öğrenilmiş yanılma payı
     c.baglam.belirsizlik = sinirla(kal / Math.sqrt(1 + t.etkin_kanit) + ((c.baglam.celiskiler || []).length ? p.celiski_ek : 0), 0, 1);
   });
-  islem("risk_olc", ["S"], { onsel_risk: { tur: "sayi", zorunlu: true }, onsel_guc: { tur: "sayi", zorunlu: true } }, function (c, p) {
+  // Risk: tam eşleşen durumdan + benzer durumlardan (özellik bazında, sınırlı aktarımla) + ön varsayım
+  islem("risk_olc", ["S"], { onsel_risk: { tur: "sayi", zorunlu: true }, onsel_guc: { tur: "sayi", zorunlu: true }, aktarim_agirligi: { tur: "sayi" } }, function (c, p) {
     const g = c.mesaj.icerik;
     let a = p.onsel_risk * p.onsel_guc, b = (1 - p.onsel_risk) * p.onsel_guc;
+    let ta = 0, tb = 0, oa = 0, ob = 0, oz = 0;
     (c.baglam.kayitlar || []).forEach(function (k) {
-      if (k.tip === "deger_tam") { a += k.kayit.risk_a; b += k.kayit.risk_b; }
+      if (k.tip === "deger_tam") { ta += k.kayit.risk_a; tb += k.kayit.risk_b; }
+      else if (k.tip === "deger_ozellik") { oa += k.kayit.risk_a; ob += k.kayit.risk_b; oz++; }
     });
+    const w = oz ? (p.aktarim_agirligi !== undefined ? p.aktarim_agirligi : 0.5) / oz / (1 + ta + tb) : 0;
+    a += ta + w * oa; b += tb + w * ob;
     const ogrenilmis = a / (a + b);
     const bildirilen = sayiMi(g.secenek.bilinen_risk) ? g.secenek.bilinen_risk : 0;
     c.baglam.risk = { deger: Math.max(ogrenilmis, bildirilen), ogrenilmis: ogrenilmis, uygulama_bildirdi: bildirilen };
@@ -623,6 +828,31 @@
       return true;
     });
   });
+  // TEKRAR / KISIR DÖNGÜ: "Aynı yere net kazanç olmadan geri dönmek, aynı hamlenin aynı sonucu vereceğini gösterir."
+  // Geçmişte geriye doğru yürünür ve aradaki katkılar toplanır. Bu duruma daha önce gelinmiş ve o andan bu yana
+  // net kazanç kazanc_esigi'ni geçmemişse, o sefer seçilen hamle bir döngü halkasıdır ve sayılır.
+  // Gerçek ilerleme (aynı durum tekrar etse de katkı birikiyorsa, ör. hedefe adım adım yaklaşmak) döngü sayılmaz.
+  // Ceza, seçeneğin ne kadar iyi bilindiğiyle çarpılır: sonucu tutarlıysa tekrar bilgi getirmez.
+  islem("tekrar_olc", ["N"], { pencere: { tur: "sayi", zorunlu: true }, kazanc_esigi: { tur: "sayi", zorunlu: true },
+                               ilerleme_esigi: { tur: "sayi", zorunlu: true } }, function (c, p) {
+    const tur = c.baglam.tur, gecmis = c.sistem._gecmis;
+    const hedef = tur.hedef ? tur.hedef.ad : null, durum = tur.durum_bilgisi ? tur.durum_bilgisi.durum_anahtari : null;
+    const say = {};
+    let toplam = 0, dongu = 0;
+    for (let i = gecmis.length - 1, n = 0; i >= 0 && n < p.pencere; i--, n++) {
+      const g = gecmis[i];
+      if (g.hedef !== hedef) continue;
+      toplam += typeof g.katki === "number" ? g.katki : 0;          // bu karar ve sonrasının net kazancı
+      if (toplam >= p.ilerleme_esigi) break;                          // arada gerçek ilerleme var: daha eskisi önemsiz
+      if (g.durum === durum && toplam <= p.kazanc_esigi) { say[g.secenek] = (say[g.secenek] || 0) + 1; dongu++; }
+    }
+    c.baglam.adaylar.forEach(function (a) {
+      const adet = say[secenekAnahtari(a.secenek)] || 0;
+      a.tekrar_sayisi = adet;
+      a.tekrar = adet * (1 - a.belirsizlik);
+    });
+    c.baglam.durum_tekrari = dongu;
+  });
   islem("olcut_puanla", ["N"], { agirliklar: { tur: "nesne", zorunlu: true } }, function (c, p) {
     const w = p.agirliklar, aciliyet = (c.baglam.tur.hedef && sayiMi(c.baglam.tur.hedef.aciliyet)) ? c.baglam.tur.hedef.aciliyet : 0;
     c.baglam.adaylar.forEach(function (a) {
@@ -632,7 +862,8 @@
         maliyet: -(w.maliyet || 0) * a.maliyet,
         belirsizlik: -(w.belirsizlik || 0) * a.belirsizlik,
         destek: (w.destek || 0) * Math.log(1 + a.bagimsiz_kanit) / Math.log(11),
-        zaman: -(w.zaman || 0) * a.sure * aciliyet
+        zaman: -(w.zaman || 0) * a.sure * aciliyet,
+        tekrar: -(w.tekrar || 0) * (a.tekrar || 0)
       };
       a.skor = Object.keys(a.dokum).reduce(function (t, k) { return t + a.dokum[k]; }, 0);
     });
@@ -669,7 +900,8 @@
     c.sistem._kayit("n", {
       tur_id: b.tur.id, karar_id: b.tur.karar_id, karar: b.karar.karar, gerekce: b.karar.gerekce, kural: b.karar.kural,
       secilen: b.karar.aday ? b.karar.aday.secenek_id : null,
-      siralama: (b.adaylar || []).map(function (a) { return { secenek_id: a.secenek_id, skor: a.skor, dokum: a.dokum, bagimsiz_kanit: a.bagimsiz_kanit }; }),
+      siralama: (b.adaylar || []).map(function (a) { return { secenek_id: a.secenek_id, skor: a.skor, dokum: a.dokum, bagimsiz_kanit: a.bagimsiz_kanit, tekrar_sayisi: a.tekrar_sayisi || 0 }; }),
+      durum_tekrari: b.durum_tekrari || 0,
       elenenler: b.elenenler
     });
   });
@@ -904,6 +1136,26 @@
     });
     if (!sayiMi(v.surum) || !sayiMi(v.sayac)) throw new TylHata("kayit", "hafıza sayaçları bozuk");
   }
+  function depoDoluMu(e) {
+    return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || /quota|dolu/i.test(String(e.message)));
+  }
+  function hafizaKucult(v) {
+    let silinen = 0;
+    ["deneyimler", "gozlemler", "hatirlamalar"].forEach(function (a) {
+      const yari = Math.floor(v[a].length / 2);
+      v[a].splice(0, yari).forEach(function (k) { delete v.fayda[k.id]; });
+      silinen += yari;
+    });
+    return silinen;
+  }
+  // Tamamlanmış karar kimlikleri sınırsız büyümesin: en eskiler atılır
+  function islenenleriSinirla(v, sinir) {
+    const k = Object.keys(v.islenen_kararlar);
+    if (k.length <= sinir) return;
+    k.sort(function (a, b) { return v.islenen_kararlar[a] - v.islenen_kararlar[b]; });
+    k.slice(0, k.length - sinir).forEach(function (x) { delete v.islenen_kararlar[x]; });
+  }
+
   class Hafiza {
     constructor(surucu, baslangic, saat) {
       this.surucu = surucu;
@@ -927,15 +1179,31 @@
       this.veri = b;
     }
     // Tüm yazımlar buradan geçer. Hata olursa bellekteki hafıza önceki haline döner.
+    // Depo doluysa: önce en eski ham kayıtlar (deneyim, gözlem, hatırlama) yarıya indirilip bir kez daha denenir.
+    // Öğrenilmiş değerlere ve kesinleşmiş karar kayıtlarına dokunulmaz. Yine olmazsa işlem geri alınır.
     islem(fn) {
       const yedek = JSON.stringify(this.veri);
       try {
         fn(this.veri);
         this.veri.surum++;
-        this.surucu.yaz(JSON.stringify(this.veri));
       } catch (e) {
         this.veri = JSON.parse(yedek);
         if (e instanceof TylHata && e.tur !== "kayit") throw e;
+        throw new TylHata("kayit", "hafıza işlemi başarısız: " + e.message);
+      }
+      try {
+        this.surucu.yaz(JSON.stringify(this.veri));
+      } catch (e) {
+        if (depoDoluMu(e)) {
+          const once = this.boyut();
+          const silinen = hafizaKucult(this.veri);
+          try {
+            this.surucu.yaz(JSON.stringify(this.veri));
+            if (this.uyar) this.uyar("depo doluydu; " + silinen + " eski ham kayıt silindi (" + Math.round(once / 1024) + " KB → " + Math.round(this.boyut() / 1024) + " KB). Öğrenilmiş değerler korundu.");
+            return;
+          } catch (e2) { e = e2; }
+        }
+        this.veri = JSON.parse(yedek);
         throw new TylHata("kayit", "hafıza yazılamadı: " + e.message);
       }
     }
@@ -950,10 +1218,11 @@
       const s = secenekler || {};
       this._saat = s.saat || function () { return Date.now(); };
       this.ayar = Object.assign({ max_derinlik: 30, tur_butcesi: 5000, varsayilan_kuyruk: 200,
-                                  sonuc_zaman_asimi_ms: 60000, kayit_uzunlugu: 50, ham_siniri: 4096 }, s.ayar || {});
+                                  sonuc_zaman_asimi_ms: 60000, kayit_uzunlugu: 50, ham_siniri: 4096, islenen_siniri: 2000 }, s.ayar || {});
       this.tanimlar = {};
       tanimlar.forEach(function (t) { this.tanimlar[t.id] = t; }.bind(this));
       this.hafiza = new Hafiza(s.depo || bellekSurucu(), s.hafiza || null, this._saat);
+      this.hafiza.uyar = function (m) { this._hata("kayit", m); this.istat.depo_kucultme = (this.istat.depo_kucultme || 0) + 1; }.bind(this);
       this.izle = null;
       this._kur();
       this.hafiza.yukle();
@@ -974,12 +1243,13 @@
       this._komutKuyrugu = [];
       this._bekleyenOgrenme = [];
       this._donguSayac = {};
+      this._gecmis = [];                 // son uygulanan kararlar (tekrar ölçümü için; kalıcı değil)
       this._icerikler = {};
       this.istat = { islem: 0, alinan_paket: 0, tekrar_paket: 0, reddedilen_paket: 0, reddedilen_sonuc: 0, tekrar_sonuc: 0,
                      bilinmeyen_sonuc: 0, zaman_asimi: 0, gonderilen_komut: 0, iptal_komut: 0, ogrenilen_sonuc: 0,
                      tekrar_ogrenme_engellendi: 0, onbellekten_kullanilan: 0, kuyruk_reddi: 0, eski_oturum_paketi: 0,
                      s_olusturulan: 0, s_kapatilan: 0 };
-      this._gunluk = { g: [], y: [], s: [], n: [], gonderilen: [], sonuc: [], ogrenme: [], kapasite: [], hata: [], hafiza: [] };
+      this._gunluk = { g: [], y: [], s: [], n: [], gonderilen: [], sonuc: [], ogrenme: [], kapasite: [], hata: [], hafiza: [], bakim: [] };
       const self = this;
       Object.keys(this.tanimlar).forEach(function (id) {
         const t = self.tanimlar[id];
@@ -1120,6 +1390,7 @@
             c.baglam.veri = veri;
             yurut(akis, c, 0);
             veri.islenen_kararlar[kid] = self._saat();
+            islenenleriSinirla(veri, self.ayar.islenen_siniri);
           });
           const k = this.kararlar[kid];
           if (k) k.ogrenildi = true;
@@ -1134,6 +1405,7 @@
         }
         return;
       }
+      if (c.mesaj.olay === "bakim") this._bakimBekliyor = false;
       try {
         this.hafiza.islem(function (veri) { c.baglam.veri = veri; yurut(akis, c, 0); });
       } catch (e) {
@@ -1141,6 +1413,14 @@
         throw e;
       }
     }
+    // Bakım: H'nin "bakim" akışı varsa kuyruğa eklenir (aralık dolunca, bağlantı kapanırken ya da elle)
+    _bakimIste(sebep) {
+      if (!this._h.tanim.akis.bakim || this._bakimBekliyor) return false;
+      this._bakimBekliyor = true;
+      this._kuyrugaEkle(this._h.id, this._mesaj({ olay: "bakim", kaynak: "sistem", hedef: "h.bakim", icerik: { sebep: sebep } }));
+      return true;
+    }
+    bakim() { const r = this._bakimIste("elle"); this.isle(); return r ? this.hafiza.veri.son_bakim : null; }
     _ogrenmeyiTekrarDene() {
       if (!this._bekleyenOgrenme.length || this._tekrarDeniyor) return;
       this._tekrarDeniyor = true;
@@ -1258,6 +1538,8 @@
       if (tur.durum === "eskidi") return;
       tur.durum = "karar_verildi";
       const k = this._kararKaydi(tur, aday, "uygula", gerekce);
+      this._gecmis.push({ karar_id: k.id, hedef: k.hedef, durum: k.durum_anahtari, secenek: k.secenek_anahtari, katki: null });
+      if (this._gecmis.length > 500) this._gecmis.shift();
       const komut = { eylem: aday.secenek.eylem, parametreler: kopya(aday.secenek.parametreler || {}), secenek_id: aday.secenek.id };
       if (!this.oturum) {
         k.durum = "baglanti_bekliyor";
@@ -1315,6 +1597,7 @@
       if (s.durum === "bilinmiyor") this.istat.bilinmeyen_sonuc++;
       if (s.durum === "basarisiz" && s.hata) this._hata("uygulama", "uygulama işlemi başaramadı: " + s.hata, { karar_id: k.id });
       this._kayit("sonuc", { karar_id: k.id, sonuc: k.sonuc });
+      for (let i = this._gecmis.length - 1; i >= 0; i--) if (this._gecmis[i].karar_id === k.id) { this._gecmis[i].katki = k.sonuc.katki; break; }
       this._yayinla(null, "h.ogren", "ogren", { karar: kopya(k), sonuc: kopya(k.sonuc) }, null, { karar_id: k.id });
     }
     // Zaman aşımı işlemin gerçekleşmediği anlamına gelmez: sonuç sonradan gelirse yine kabul edilir
@@ -1349,6 +1632,7 @@
     ayir() {
       if (!this.oturum) return;
       const self = this;
+      this._bakimIste("kapanis");                                             // kapanışta bakım (uyku gibi)
       Object.keys(this.kararlar).forEach(function (id) {
         const k = self.kararlar[id];
         if (k.oturum_id === self.oturum.id && ["gonderildi", "alindi", "calisiyor", "zaman_asimi"].indexOf(k.durum) >= 0) k.durum = "baglanti_kesildi";
@@ -1356,6 +1640,7 @@
       Object.keys(this.turlar).forEach(function (id) { if (self.turlar[id].durum === "acik") self.turlar[id].durum = "eskidi"; });
       this._komutKuyrugu = [];
       this.oturum = null;
+      this.isle();
     }
     uyar(paketler, oturumId) {
       const liste = Array.isArray(paketler) ? paketler : [paketler];
@@ -1412,6 +1697,8 @@
         gercek_sonuclar: this._gunluk.sonuc.slice(-10),
         degisen_ogrenilmis_degerler: this._gunluk.ogrenme.slice(-10),
         kapasite_degisimleri: this._gunluk.kapasite.slice(-10),
+        bakim: this._gunluk.bakim.slice(-5),
+        gereksiz_ayrintilar: kopya(this.hafiza.veri.yok_sayilan || {}),
         reddedilen_sonuc: this.istat.reddedilen_sonuc,
         bilinmeyen_sonuc: this.istat.bilinmeyen_sonuc,
         bekleyen_sonuc: acik.filter(function (k) { return ["gonderildi", "alindi", "calisiyor", "zaman_asimi"].indexOf(k.durum) >= 0; }).length,

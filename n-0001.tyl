@@ -23,7 +23,10 @@
     "kesif_risk_siniri": 0.5,
     "kesif_kanit_siniri": 2,
     "yeniden_siniri": 2,
-    "kuyruk_siniri": 500
+    "kuyruk_siniri": 500,
+    "tekrar_penceresi": 50,
+    "ilerleme_esigi": 0.5,
+    "dongu_kazanc_esigi": 0.05
   },
   "akis": {
     "oneri": [
@@ -44,6 +47,12 @@
         "ust_sinir": "$ayar.risk_ust_sinir"
       },
       {
+        "op": "tekrar_olc",
+        "pencere": "$ayar.tekrar_penceresi",
+        "ilerleme_esigi": "$ayar.ilerleme_esigi",
+        "kazanc_esigi": "$ayar.dongu_kazanc_esigi"
+      },
+      {
         "op": "olcut_puanla",
         "agirliklar": {
           "katki": 1.0,
@@ -51,7 +60,8 @@
           "maliyet": 0.3,
           "belirsizlik": 0.1,
           "destek": 0.1,
-          "zaman": 0
+          "zaman": 0,
+          "tekrar": 0.05
         }
       },
       {
