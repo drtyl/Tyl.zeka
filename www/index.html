@@ -43,6 +43,10 @@ main { flex:1; overflow:hidden; position:relative; }
 .oneriler button { background:var(--panel); border:1px solid var(--cizgi); color:var(--yazi); border-radius:999px; padding:6px 11px; font-size:13px; }
 .yazma { display:flex; gap:8px; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--cizgi); background:var(--zemin); flex:none; }
 .yazma textarea { flex:1; resize:none; max-height:120px; min-height:42px; background:var(--panel); color:var(--yazi); border:1px solid var(--cizgi); border-radius:14px; padding:10px 12px; font:inherit; }
+.yazma button.ikon { background:var(--panel); border:1px solid var(--cizgi); color:var(--yazi); padding:0 10px; font-size:18px; border-radius:14px; }
+.yazma button.ikon.dinliyor { background:#3a1f24; border-color:#f0716a; }
+.harita { width:100%; height:62vh; background:#080b0f; border-radius:12px; touch-action:none; display:block; margin-top:10px; }
+.harita text { fill:#cdd7e5; font-size:11px; pointer-events:none; }
 .yazma button { border:0; border-radius:14px; background:var(--vurgu); color:#0b1430; font-weight:700; padding:0 16px; font-size:15px; }
 input, select { background:var(--panel); color:var(--yazi); border:1px solid var(--cizgi); border-radius:10px; padding:8px 10px; font:inherit; font-size:14px; }
 .dugme { border:0; border-radius:10px; padding:9px 14px; font-weight:600; font-size:14px; background:var(--panel2); color:var(--yazi); }
@@ -113,7 +117,7 @@ svg.cizgi { width:100%; height:60px; display:block; }
   <section class="bolum acik" id="b-sohbet">
     <div id="akis"></div>
     <div class="oneriler" id="oneriler"></div>
-    <div class="yazma"><textarea id="girdi" rows="1" placeholder="Zihin'e yaz…"></textarea><button id="gonder">Gönder</button></div>
+    <div class="yazma"><button class="ikon" id="metinBtn" title="Metin yükle">📄</button><textarea id="girdi" rows="1" placeholder="Zihin'e yaz…"></textarea><button class="ikon" id="mikBtn" title="Konuş">🎤</button><button id="gonder">Gönder</button></div>
   </section>
   <section class="bolum" id="b-gelisim">
     <div class="sayilar">
@@ -135,7 +139,7 @@ svg.cizgi { width:100%; height:60px; display:block; }
   </section>
   <section class="bolum" id="b-zihin">
     <div class="not">Zihnin kendi dosyaları. Hepsi bu telefonda, uygulamanın içinde durur. Zihin bu dosyalara kendisi yazar; sen yalnızca izlersin.</div>
-    <div class="secimler" style="margin-top:10px"><button data-z="dosyalar" class="secili">Dosyalar</button><button data-z="noronlar">Nöronlar</button><button data-z="surumler">Sürümler</button><button data-z="ekle">＋ Özellik ekle</button></div>
+    <div class="secimler" style="margin-top:10px"><button data-z="dosyalar" class="secili">Dosyalar</button><button data-z="noronlar">Nöronlar</button><button data-z="surumler">Sürümler</button><button data-z="metinler">Metinler</button><button data-z="harita">Harita</button><button data-z="ekle">＋ Özellik ekle</button></div>
     <div id="zihinIcerik"></div>
   </section>
   <section class="bolum" id="b-sen">
@@ -155,6 +159,8 @@ svg.cizgi { width:100%; height:60px; display:block; }
       <div class="dugmeler"><button class="dugme ana" id="yedekAl">Yedek al / paylaş</button><label class="dugme" for="yedekDosya">Yedekten yükle</label><input type="file" id="yedekDosya" accept=".json,application/json" hidden></div>
       <div class="mesaj" id="yedekMesaj"></div>
     </div>
+    <h2>Hatırlatmalar</h2>
+    <div class="kart" id="hatListe"></div>
     <h2>Ses</h2>
     <div class="kart"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="aSesli" style="width:auto"> Zihin'in cevaplarını sesli oku</label><div class="not" id="sesBilgi"></div></div>
     <h2>Tehlikeli</h2>
@@ -268,6 +274,8 @@ async function gonder(metin) {
   bekl.remove();
   const m = Object.assign({ metin: r.cevap, yeni: true }, r);
   balonZihin(m); asagi();
+  if (r.eylemSonuc && !r.eylemSonuc.ok) { balonSistem("⚠️ Hatırlatma telefona kurulamadı: " + r.eylemSonuc.hata); asagi(); }
+  else if (r.eylemSonuc && r.eylemSonuc.not) { balonSistem(r.eylemSonuc.not); asagi(); }
   if (C.ayar.sesli) seslendir(r.cevap);
 }
 $("gonder").onclick = () => gonder();
@@ -282,13 +290,41 @@ function sohbetYukle() {
   let gun = "";
   for (const k of l) {
     const g = new Date(k.t).toLocaleDateString("tr-TR"); if (g !== gun) { gun = g; balonSistem(g); }
-    if (k.kim === "sen") balonSen(k.metin); else balonZihin(Object.assign({}, k));
+    if (k.kim === "sen") balonSen(k.metin); else if (k.kim === "sistem") balonSistem(k.metin); else balonZihin(Object.assign({}, k));
   }
   asagi();
 }
 // Sesli okuma (cihaz destekliyorsa)
-const sesVar = "speechSynthesis" in window;
-function seslendir(m) { if (!sesVar) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(m); u.lang = "tr-TR"; speechSynthesis.speak(u); } catch (e) {} }
+let sesVar = true;
+function seslendir(m) { C.seslendir(m); }
+// Mikrofon: konuş → yazıya çevir → gönder
+$("mikBtn").onclick = async () => {
+  const b = $("mikBtn"); if (b.classList.contains("dinliyor")) return;
+  b.classList.add("dinliyor");
+  try { const t = await C.dinle(); if (t) gonder(t); }
+  catch (e) { balonSistem("🎤 Dinleyemedim: " + e.message); asagi(); }
+  finally { b.classList.remove("dinliyor"); }
+};
+// Metin yükle
+$("metinBtn").onclick = () => {
+  sayfaAc(`<h3 style="margin:0 0 6px">📄 Metin yükle</h3><div class="not">Zihin metni okur: tanımları öğrenir, sorularına metinden cevap bulur, özet çıkarır. Metni yapıştır ya da .txt dosyası seç.</div>
+    <div class="form"><label>Başlık</label><input id="mBaslik" placeholder="ör. Lange 8. bölüm — inhalasyon anestezikleri">
+    <label>Metin</label><textarea id="mMetin" style="min-height:180px" placeholder="Metni buraya yapıştır"></textarea>
+    <div class="dugmeler"><label class="dugme" for="mDosya">.txt dosyası seç</label><input type="file" id="mDosya" accept=".txt,.md,text/plain" hidden><button class="dugme ana" id="mOku">Oku</button></div>
+    <div id="mSonuc"></div></div>`);
+  $("mDosya").onchange = async () => { const f = $("mDosya").files[0]; if (!f) return; $("mMetin").value = await f.text(); if (!$("mBaslik").value) $("mBaslik").value = f.name.replace(/\.[^.]+$/, ""); };
+  $("mOku").onclick = async () => {
+    const metin = $("mMetin").value.trim(); if (metin.length < 20) { $("mSonuc").innerHTML = '<div class="mesaj kotu">Metin çok kısa.</div>'; return; }
+    $("mOku").disabled = true; $("mSonuc").innerHTML = '<div class="not">Okuyor…</div>';
+    const r = await C.oku($("mBaslik").value.trim(), metin);
+    if (r.hata) { $("mSonuc").innerHTML = `<div class="mesaj kotu">${esc(r.hata)}</div>`; $("mOku").disabled = false; return; }
+    sayfaKapat();
+    balonSistem("📄 \"" + r.baslik + "\" okundu: " + r.cumleSayisi + " cümle.");
+    balonZihin({ metin: "Okudum. " + (r.tanimlar.length ? "Öğrendiğim tanımlar: " + r.tanimlar.join(", ") + ". " : "Tanım cümlesi bulamadım. ") + "Sık geçen sözler: " + r.terimler.slice(0, 8).join(", ") + ".\n\nÖzet:\n" + r.ozet.map(x => "• " + x).join("\n") + "\n\nArtık bu metinle ilgili soru sorabilirsin." });
+    asagi();
+  };
+};
+C.on("hatirlatma", e => { balonSistem("⏰ Hatırlatma: " + e.metin); asagi(); if (C.ayar.sesli) seslendir("Hatırlatma: " + e.metin); });
 
 // ---------- Gelişim ----------
 const IKON = { "senin": "★", "nöron": "✦", "nöron yapısı": "⬡", "sistem": "⚙", "koruma": "⛨", "öğrenme": "✎", "araç": "⚒" };
@@ -358,6 +394,8 @@ async function zihinCiz() {
     if (b.hatalar.length) k.insertAdjacentHTML("beforeend", `<h2>Çalışmayan dosyalar</h2><div class="kart not">${b.hatalar.map(esc).join("<br>")}</div>`);
   }
   if (zSecim === "ekle") { ekleCiz(k); return; }
+  if (zSecim === "metinler") { metinlerCiz(k); return; }
+  if (zSecim === "harita") { haritaCiz(k); return; }
   if (zSecim === "surumler") {
     k.insertAdjacentHTML("beforeend", `<div class="not" style="margin-top:10px">Zihin yapısını değiştirmeden önce ve belirli aralıklarla kendi kodunun kopyasını saklar. Bir değişiklik zihni bozarsa çekirdek kendiliğinden son sağlam sürüme döner. İstersen sen de dönebilirsin.</div>`);
     for (const s of C.surumler().reverse()) {
@@ -368,6 +406,44 @@ async function zihinCiz() {
       k.appendChild(d);
     }
   }
+}
+// ---------- Metinler ----------
+function metinlerCiz(k) {
+  const l = C.metinler();
+  k.insertAdjacentHTML("beforeend", `<div class="not" style="margin-top:10px">Zihin'in okuduğu metinler. Sohbetteki 📄 ile yeni metin yükleyebilirsin. Sonra "metni özetle", "X nedir", "X neyle ilgili" ya da metinle ilgili herhangi bir soru sorabilirsin.</div>`);
+  if (!l.length) { k.insertAdjacentHTML("beforeend", '<div class="kart not" style="margin-top:10px">Henüz metin yok.</div>'); return; }
+  for (const m of l.slice().reverse()) {
+    const d = document.createElement("div"); d.className = "kart"; d.style.marginTop = "10px";
+    d.innerHTML = `<b>${esc(m.baslik)}</b> <span class="not">· ${m.cumleler.length} cümle · ${esc(zamanYaz(m.tarih))}</span><div class="not">${(m.tanimlar || []).length ? "Öğrendiği tanımlar: " + esc(m.tanimlar.join(", ")) : ""}</div><div class="cipler" style="margin-top:6px">${(m.terimler || []).slice(0, 10).map(t => `<span>${esc(t)}</span>`).join("")}</div><div class="dugmeler"><button class="dugme kucuk oz">Özet</button><button class="dugme kucuk tum">Tamamı</button><button class="dugme kucuk uyari sil">Sil</button></div>`;
+    d.querySelector(".oz").onclick = () => sayfaAc(`<h3>${esc(m.baslik)} — özet</h3>${m.ozet.map(i => `<p>${esc(m.cumleler[i])}</p>`).join("")}`);
+    d.querySelector(".tum").onclick = () => sayfaAc(`<h3>${esc(m.baslik)}</h3>${m.cumleler.map(c => `<p>${esc(c)}</p>`).join("")}`);
+    const sil = d.querySelector(".sil"); sil.onclick = async () => { if (sil.dataset.emin !== "1") { sil.dataset.emin = "1"; sil.textContent = "Emin misin?"; return; } await C.metinSil(m.id); zihinCiz(); };
+    k.appendChild(d);
+  }
+}
+// ---------- Kavram haritası (kendi kuvvet yerleşimi; kütüphane yok) ----------
+async function haritaCiz(k) {
+  const h = await C.harita();
+  k.insertAdjacentHTML("beforeend", `<div class="not" style="margin-top:10px">Öğrendiği kavramlar ve aralarındaki bağlar: tanımında geçen ya da aynı cümlede geçen kavramlar bağlanır. Bir kavrama dokun.</div>`);
+  if (!h.dugumler.length) { k.insertAdjacentHTML("beforeend", '<div class="kart not" style="margin-top:10px">Henüz kavram yok. Bir metin yükle ya da "X nedir" diye sorup öğret.</div>'); return; }
+  const W = 360, Hh = 480, N = h.dugumler.map((d, i) => ({ ...d, x: W / 2 + 120 * Math.cos(i * 2.4), y: Hh / 2 + 160 * Math.sin(i * 2.4), vx: 0, vy: 0, der: 0 }));
+  const ix = {}; N.forEach((n, i) => ix[n.ad] = i);
+  const B = h.baglar.filter(b => ix[b.a] !== undefined && ix[b.b] !== undefined);
+  for (const b of B) { N[ix[b.a]].der += b.w; N[ix[b.b]].der += b.w; }
+  for (let t = 0; t < 300; t++) {
+    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) { const a = N[i], c = N[j]; let dx = a.x - c.x, dy = a.y - c.y, d2 = dx * dx + dy * dy + 0.01, f = 900 / d2; a.vx += dx * f / 20; a.vy += dy * f / 20; c.vx -= dx * f / 20; c.vy -= dy * f / 20; }
+    for (const b of B) { const a = N[ix[b.a]], c = N[ix[b.b]], dx = c.x - a.x, dy = c.y - a.y, f = 0.004 * Math.min(3, b.w); a.vx += dx * f; a.vy += dy * f; c.vx -= dx * f; c.vy -= dy * f; }
+    for (const n of N) { n.vx += (W / 2 - n.x) * 0.002; n.vy += (Hh / 2 - n.y) * 0.002; n.x += n.vx; n.y += n.vy; n.vx *= 0.6; n.vy *= 0.6; n.x = Math.max(30, Math.min(W - 30, n.x)); n.y = Math.max(20, Math.min(Hh - 20, n.y)); }
+  }
+  const svg = `<svg class="harita" viewBox="0 0 ${W} ${Hh}">${B.map(b => { const a = N[ix[b.a]], c = N[ix[b.b]]; return `<line x1="${a.x}" y1="${a.y}" x2="${c.x}" y2="${c.y}" stroke="#3a4a66" stroke-width="${Math.min(4, b.w)}"/>`; }).join("")}
+    ${N.map((n, i) => `<g data-i="${i}"><circle cx="${n.x}" cy="${n.y}" r="${5 + Math.min(9, n.der)}" fill="${n.tanim ? "#7c9cff" : "#3fd0a4"}" opacity=".9"/><text x="${n.x + 8}" y="${n.y + 4}">${esc(n.etiket || n.ad)}</text></g>`).join("")}</svg>
+    <div class="not"><span style="color:#7c9cff">●</span> tanımını bildiği kavram · <span style="color:#3fd0a4">●</span> metinlerde sık geçen söz</div>`;
+  k.insertAdjacentHTML("beforeend", svg);
+  k.querySelector("svg.harita").onclick = e => {
+    const g = e.target.closest("g"); if (!g) return; const n = N[+g.dataset.i];
+    const komsu = B.filter(b => b.a === n.ad || b.b === n.ad).map(b => N[ix[b.a === n.ad ? b.b : b.a]].etiket);
+    sayfaAc(`<h3>${esc(n.etiket || n.ad)}</h3><div>${n.tanim ? esc(n.tanim) : '<span class="not">Tanımını bilmiyor. Sohbette sorarsan öğrenir.</span>'}</div><h2>Bağlı kavramlar</h2><div class="cipler">${komsu.map(x => `<span>${esc(x)}</span>`).join("") || '<span class="not">yok</span>'}</div>`);
+  };
 }
 // ---------- Özellik ekle: kalıpla (kodsuz) ya da kodla ----------
 let ekKip = "kalip", aracListe = null;
@@ -523,8 +599,11 @@ function senCiz() {
 function ayarlarCiz() {
   $("aEvrim").checked = !!C.ayar.evrim;
   for (const b of $("aHiz").children) b.classList.toggle("secili", b.dataset.h === C.ayar.hiz);
-  $("aSesli").checked = !!C.ayar.sesli; $("aSesli").disabled = !sesVar;
-  $("sesBilgi").textContent = sesVar ? "" : "Bu cihazda sesli okuma desteklenmiyor.";
+  $("aSesli").checked = !!C.ayar.sesli; $("aSesli").disabled = !C.sesVar();
+  $("sesBilgi").textContent = (C.sesVar() ? "" : "Bu cihazda sesli okuma desteklenmiyor. ") + (C.dinlemeVar() ? "Sohbetteki 🎤 ile konuşarak yazabilirsin." : "Bu tarayıcıda ses tanıma yok; Android uygulamasında çalışır.");
+  const hl = C.hatirlatmalar(), hk = $("hatListe"); hk.textContent = "";
+  if (!hl.length) hk.innerHTML = '<div class="not">Kurulu hatırlatma yok. Sohbette "yarın 8\'de nöbeti hatırlat" yazabilirsin.</div>';
+  for (const h of hl) { const d = document.createElement("div"); d.className = "soru-satir"; d.innerHTML = `<span class="d">⏰</span><div style="flex:1"><div>${esc(h.metin)}</div><div class="k">${esc(new Date(h.zaman).toLocaleString("tr-TR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}</div></div><button class="dugme kucuk uyari">İptal</button>`; d.querySelector("button").onclick = async () => { await C.hatirlatIptal(h.id); ayarlarCiz(); }; hk.appendChild(d); }
   $("yedekBilgi").textContent = (Depo.yerli ? "Zihin, uygulama açıkken 30 dakikada bir ve uygulama arka plana geçince telefonun Belgeler/Zihin klasörüne kendiliğinden yedek alır. " : "Tarayıcıda çalışıyor: otomatik yedek yok; ara sıra \"Yedek al\" ile dosya indir. ") +
     (C.ayar.sonYedek ? "Son yedek: " + zamanYaz(C.ayar.sonYedek) + "." : "Henüz yedek alınmadı.") + (C.ayar.yedekHatasi ? " Son otomatik yedek hatası: " + C.ayar.yedekHatasi : "");
   $("hakkinda").innerHTML = `Zihin · çekirdek sürüm 1 · ${Depo.yerli ? "Android uygulaması" : "tarayıcı"} · depo: ${esc(Depo.arkaUc)}<br>Zihin kendi dosyalarını uygulamanın içinde tutar ve onları kendisi değiştirir. Çekirdek (bu ekranlar, sınav kapısı, yedek, güvenli açılış) değişmez.`;

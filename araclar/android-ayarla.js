@@ -5,6 +5,10 @@ const app = path.join(__dirname, "..", "android", "app");
 const mf = path.join(app, "src", "main", "AndroidManifest.xml");
 let m = fs.readFileSync(mf, "utf8");
 if (!m.includes("WRITE_EXTERNAL_STORAGE")) m = m.replace(/<application/, '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n\n    <application');
+// Bildirim, tam zamanlı hatırlatma ve mikrofon izinleri; ses tanıma servisine erişim (Android 11+)
+for (const izin of ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECORD_AUDIO"])
+  if (!m.includes("android.permission." + izin)) m = m.replace(/<application/, '<uses-permission android:name="android.permission.' + izin + '" />\n    <application');
+if (!m.includes("android.speech.RecognitionService")) m = m.replace(/<application/, '<queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService" />\n        </intent>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>\n\n    <application');
 if (!m.includes("requestLegacyExternalStorage")) m = m.replace(/<application/, '<application android:requestLegacyExternalStorage="true"');
 fs.writeFileSync(mf, m);
 // 2) Sürüm numarası: her derlemede bir artar (yeni APK eskisinin üzerine kurulabilsin)

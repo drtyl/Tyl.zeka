@@ -2,7 +2,7 @@
 // Görevleri: zihni dosyalarından başlatmak, işçiyle konuşmak, kendini geliştirmesini sürdürmek,
 // her değişikliği kaydetmek (gelişim günlüğü), sürüm tutmak, bozulursa geri dönmek (güvenli açılış) ve yedek almak.
 (function (kok) {
-  const TOHUM_SURUM = 4;
+  const TOHUM_SURUM = 5;
   const Z_ON = "zihin/", GUNLUK = "cekirdek/gunluk.json", IST = "cekirdek/istatistik.json", SURUMLER = "cekirdek/surumler.json", ACILIS = "cekirdek/acilis.json", AYAR = "cekirdek/ayarlar.json";
   const json = (y, varsayilan) => { try { const s = Depo.oku(y); return s ? JSON.parse(s) : varsayilan; } catch (e) { return varsayilan; } };
   const bekle = ms => new Promise(r => setTimeout(r, ms));
@@ -113,7 +113,7 @@
   async function sistemYukselt() {
     let n = 0;
     for (const y in kok.TOHUM) {
-      if (!/^sistem\/.*\.js$/.test(y)) continue;
+      if (!/\.js$/.test(y)) continue;                    // başlangıç kod dosyaları (sistem, nöronlar, araçlar)
       const eski = Depo.oku(Z_ON + y); let yeni = kok.TOHUM[y];
       if (!eski || eski === yeni) continue;
       const re = /const\s+([A-Z_0-9]+)\s*=\s*\/\*ayar\*\/(true|false|-?\d+(?:\.\d+)?)/g, deg = {}; let m;
@@ -138,7 +138,7 @@
     } else if (Depo.oku("cekirdek/tohum-surum.json") !== String(TOHUM_SURUM)) {
       surumAl("Uygulama güncellemesinden önce");
       const n = await tohumla(true), y = await sistemYukselt(); Depo.yaz("cekirdek/tohum-surum.json", String(TOHUM_SURUM));
-      if (n || y) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Uygulama güncellendi", ayrinti: (n ? n + " yeni başlangıç dosyası eklendi. " : "") + (y ? y + " sistem dosyası yenilendi (zihnin kendi ayarları korundu)." : "") });
+      if (n || y) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Uygulama güncellendi", ayrinti: (n ? n + " yeni başlangıç dosyası eklendi. " : "") + (y ? y + " başlangıç kod dosyası yenilendi (zihnin kendi ayarları ve kendi yazdıkları korundu)." : "") });
     }
     const acilis = json(ACILIS, {});
     if (acilis.deniyor && acilis.sonSaglam) {
@@ -168,6 +168,7 @@
     if (ilk) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Zihin doğdu", ayrinti: C.durum.noronSayisi + " nöron, " + C.durum.aracSayisi + " araç, sınav " + C.durum.sinav.gecen + "/" + C.durum.sinav.toplam });
     const ist = json(IST, {}); C.durum.evrimAdim = ist.adim || 0; C.durum.kabul = ist.kabul || 0;
     C.durum.hazir = true; yay("durum", C.durum);
+    if (!Depo.yerli) for (const h of json(HAT, [])) webKur(h);
     evrimDongusu();
     setInterval(() => otomatikYedek(false), 60 * 1000);
     document.addEventListener("visibilitychange", () => { if (document.hidden) { Depo.bekle(); otomatikYedek(true); } });
@@ -209,7 +210,9 @@
       const id = "m" + Date.now().toString(36);
       sohbetEkle({ id: id + "s", kim: "sen", metin: mesaj, t: zaman });
       sohbetEkle({ id, kim: "zihin", metin: s.cevap, t: new Date().toISOString(), noron: s.noron, guven: s.guven, anlamadi: !!s.anlamadi, kalip: s.kalip, soru: mesaj });
-      return Object.assign({ id, soru: mesaj }, s);
+      let eylemSonuc = null;
+      if (s.eylem && s.eylem.tur === "hatirlat") eylemSonuc = await hatirlatKur(s.eylem);
+      return Object.assign({ id, soru: mesaj, eylemSonuc }, s);
     } finally { mesgul--; }
   }
   async function geriBildir(g) {
@@ -328,6 +331,80 @@
     for (const y of Depo.yollar("")) await Depo.sil(y);
     await Depo.bekle();
   }
+  // ---------- HATIRLATICI: telefona gerçek bildirim ----------
+  const HAT = "cekirdek/hatirlatmalar.json", webZaman = {};
+  async function hatirlatKur(e) {
+    const l = json(HAT, []).filter(h => Date.parse(h.zaman) > Date.now() - 86400000);
+    l.push({ id: e.id, zaman: e.zaman, metin: e.metin }); Depo.yaz(HAT, JSON.stringify(l));
+    try {
+      if (Depo.yerli) {
+        const LN = Depo.eklenti("LocalNotifications"); if (!LN) throw new Error("bildirim eklentisi yok");
+        const izin = await LN.requestPermissions(); if (izin && izin.display && izin.display !== "granted") throw new Error("bildirim izni verilmedi");
+        await LN.schedule({ notifications: [{ id: e.id, title: "Zihin hatırlatıyor", body: e.metin, schedule: { at: new Date(e.zaman), allowWhileIdle: true } }] });
+        return { ok: true };
+      }
+      webKur(e);
+      return { ok: true, not: "Tarayıcıda: bildirim yalnızca uygulama açıkken çıkar." };
+    } catch (x) { return { ok: false, hata: x.message || String(x) }; }
+  }
+  function webKur(e) {
+    const ms = Date.parse(e.zaman) - Date.now(); if (ms <= 0 || ms > 2147483000 || webZaman[e.id]) return;
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+    webZaman[e.id] = setTimeout(() => {
+      try { if ("Notification" in window && Notification.permission === "granted") new Notification("Zihin hatırlatıyor", { body: e.metin }); } catch (x) {}
+      yay("hatirlatma", e);
+    }, ms);
+  }
+  async function hatirlatIptal(id) {
+    Depo.yaz(HAT, JSON.stringify(json(HAT, []).filter(h => h.id !== id)));
+    clearTimeout(webZaman[id]); delete webZaman[id];
+    if (Depo.yerli) { try { await Depo.eklenti("LocalNotifications").cancel({ notifications: [{ id }] }); } catch (x) {} }
+  }
+  const hatirlatmalar = () => json(HAT, []).filter(h => Date.parse(h.zaman) > Date.now()).sort((a, b) => Date.parse(a.zaman) - Date.parse(b.zaman));
+
+  // ---------- SES: dinleme (konuşmayı yazıya) ve sesli okuma ----------
+  async function dinle() {
+    if (Depo.yerli) {
+      const SR = Depo.eklenti("SpeechRecognition"); if (!SR) throw new Error("ses tanıma eklentisi yok");
+      try { await SR.requestPermissions(); } catch (x) {}
+      const r = await SR.start({ language: "tr-TR", maxResults: 1, prompt: "Zihin dinliyor…", partialResults: false, popup: true });
+      return (r && r.matches && r.matches[0]) || "";
+    }
+    const T = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!T) throw new Error("Bu tarayıcı ses tanımayı desteklemiyor.");
+    return new Promise((coz, red) => {
+      const r = new T(); r.lang = "tr-TR"; r.interimResults = false; r.maxAlternatives = 1;
+      r.onresult = e => coz(e.results[0][0].transcript); r.onerror = e => red(new Error(e.error || "dinlenemedi")); r.onend = () => coz("");
+      r.start();
+    });
+  }
+  async function seslendir(metin) {
+    metin = String(metin || "").replace(/[•✦★]/g, "").slice(0, 1500);
+    if (Depo.yerli) { const T = Depo.eklenti("TextToSpeech"); if (T) { try { await T.stop(); } catch (x) {} return T.speak({ text: metin, lang: "tr-TR", rate: 1.0 }).catch(() => {}); } }
+    if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(metin); u.lang = "tr-TR"; speechSynthesis.speak(u); } catch (x) {} }
+  }
+  const sesVar = () => Depo.yerli || "speechSynthesis" in window;
+  const dinlemeVar = () => Depo.yerli || !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+  // ---------- METİN OKUMA ----------
+  async function oku(baslik, metin) {
+    mesgul++;
+    try {
+      const r = await iste("oku", { baslik, metin }, 30000);
+      if (!r.ok) return { hata: r.zamanAsimi ? "Metin çok uzun sürdü." : r.hata };
+      await yazilariUygula(r.cevap.yazilar);
+      const s = r.cevap.sonuc;
+      if (!s.hata) {
+        gunlukEkle({ tur: "ogrenme", duzey: "öğrenme", baslik: "Metin okudu: " + s.baslik, ayrinti: s.cumleSayisi + " cümle · " + s.tanimlar.length + " yeni tanım" + (s.tanimlar.length ? " (" + s.tanimlar.slice(0, 6).join(", ") + ")" : "") });
+        sohbetEkle({ id: "o" + Date.now().toString(36), kim: "sistem", metin: "📄 \"" + s.baslik + "\" okundu: " + s.cumleSayisi + " cümle, " + s.tanimlar.length + " yeni tanım.", t: new Date().toISOString() });
+      }
+      return s;
+    } finally { mesgul--; }
+  }
+  async function metinSil(id) { const r = await iste("metinSil", { id }, 8000); if (r.ok) await yazilariUygula(r.cevap.yazilar); }
+  async function harita() { const r = await iste("harita", {}, 10000); return r.ok ? r.cevap : { dugumler: [], baglar: [] }; }
+  const metinler = () => json(Z_ON + "hafiza/metinler.json", []);
+
   // ---------- Senin eklediğin özellikler ----------
   async function ozellikDene(degisiklik, ornekler) {
     mesgul++;
@@ -355,6 +432,7 @@
 
   Object.assign(C, {
     _isciYenile: () => isciAc(), ozellikDene, ozellikEkle, eklediklerin,
+    hatirlatmalar, hatirlatIptal, dinle, seslendir, sesVar, dinlemeVar, oku, metinSil, harita, metinler,
     baslat, cevapla, geriBildir, sohbetGecmisi, yedekAl, yedektenYukle, sifirla, surumeDon, ayarKaydet,
     bilgi: async () => { const r = await iste("bilgi", {}, 8000); return r.ok ? r.cevap : null; },
     gunluk: () => json(GUNLUK, []), istatistik: () => json(IST, {}), surumler: () => json(SURUMLER, []).map(s => ({ no: s.no, t: s.t, neden: s.neden, sinav: s.sinav, dosyaSayisi: Object.keys(s.dosyalar).length })),

@@ -4,7 +4,7 @@
 // Hem uygulamanın işçisinde (zihin-isci.js) hem de bilgisayardaki testlerde (Node) çalışır.
 (function (kok) {
   const HAFIZA = { kaliplar: "hafiza/kaliplar.json", bilgiler: "hafiza/bilgiler.json", notlar: "hafiza/notlar.json", itibar: "hafiza/itibar.json",
-    sozluk: "hafiza/sozluk.json", durum: "hafiza/durum.json", kisi: "kisi/kullanici.json" };
+    sozluk: "hafiza/sozluk.json", durum: "hafiza/durum.json", kisi: "kisi/kullanici.json", metinler: "hafiza/metinler.json" };
   const SINAV = "sinav/sorular.json";
   const DEGISKEN_NORONLAR = ["zaman", "kendim", "seniTaniyorum", "notlar", "halin"];
   const YAZILABILIR = /^(noronlar|araclar|sistem)\/[\w\-.]+(\/[\w\-.]+)?\.js$/;
@@ -29,7 +29,7 @@
     const H = {};
     for (const k in HAFIZA) { try { H[k] = JSON.parse(dosyalar[HAFIZA[k]] || "null"); } catch (e) { H[k] = null; } }
     H.kaliplar = H.kaliplar || []; H.bilgiler = H.bilgiler || {}; H.notlar = H.notlar || []; H.itibar = H.itibar || {};
-    H.sozluk = H.sozluk || {}; H.durum = H.durum || {}; H.kisi = H.kisi || {};
+    H.sozluk = H.sozluk || {}; H.durum = H.durum || {}; H.kisi = H.kisi || {}; H.metinler = H.metinler || [];
     return H;
   }
   // Araç koruması: çok büyük sayı, çok uzun metin ya da liste bir araca girmez (zincirlenen araçların takılmasını önler)
@@ -67,7 +67,7 @@
   }
   function soruSina(Z, H0, q, durum) {
     Z.H = kopya(H0); Z.durum = durum || {};
-    Z.H.durum.beklenti = null;                   // her soru temiz bir konuşma başlangıcıyla sınanır
+    Z.H.durum.beklenti = null; Z.H.durum.sonKonu = null;   // her soru temiz bir konuşma başlangıcıyla sınanır
     let son = null;
     for (const [mesaj, beklenen] of q.adimlar) {
       son = Z.beyin.cevapla(mesaj, { sinav: true, gizli: q.gizle || null, zaman: "2026-01-01T12:00:00" });
@@ -197,6 +197,19 @@
       sonuc.noronSayisi = Z.noronlar.length; sonuc.aracSayisi = Object.keys(Z.araclar).length;
       return { sonuc, yazilar, istatistik: ist };
     }
+    // ---------- METİN OKUMA ----------
+    function oku(baslik, metin) {
+      hazir(); Z.H = H;
+      if (!Z.okuma) throw new Error("zihnin okuma yeteneği yok (sistem/okuma.js)");
+      const r = Z.okuma.oku(baslik, metin);
+      surum++;
+      return { sonuc: r, yazilar: hafizaYazilari() };
+    }
+    function metinSil(id) {
+      hazir(); H.metinler = (H.metinler || []).filter(m => m.id !== id); surum++;
+      return { yazilar: hafizaYazilari() };
+    }
+    function harita() { hazir(); Z.H = H; return Z.okuma ? Z.okuma.harita() : { dugumler: [], baglar: [] }; }
     // ---------- SENİN EKLEDİKLERİN: önce dene (sınav kapısı), sonra ekle ----------
     const KULLANICI = /^(noronlar\/cevap|noronlar\/algi|araclar|sistem)\/k-[a-z0-9\-]+\.js$/;
     function dene(degisiklik, ornekler) {
@@ -245,7 +258,7 @@
         hatalar: Z.hatalar, istatistik: ist
       };
     }
-    return { yukle, cevapla, geri, evrimAdim, saglik, bilgi, dene, ekle, get Z() { return Z; }, get H() { return H; }, get sorular() { return sorular; } };
+    return { yukle, cevapla, geri, evrimAdim, saglik, bilgi, dene, ekle, oku, metinSil, harita, get Z() { return Z; }, get H() { return H; }, get sorular() { return sorular; } };
   }
   const ZihinMotor = { Motor, zihinKur, hafizaOku, sinavYap, uyuyor, norm, HAFIZA, SINAV };
   if (typeof module !== "undefined" && module.exports) module.exports = ZihinMotor; else kok.ZihinMotor = ZihinMotor;

@@ -9,6 +9,17 @@ function algila(mesaj, secenek) {
   for (const n of Z.noronlar) if (n.tur === "algi") n.calis(a);
   return a;
 }
+// Mesajdaki konu: bildiği bir kavram ya da okuduğu metinlerde sık geçen bir söz
+function konuBul(a) {
+  const B = Z.H.bilgiler || {}, kel = a.ham.replace(/[?.!,]/g, " ").split(/\s+/).filter(Boolean);
+  for (let n = 3; n >= 1; n--) for (let i = 0; i + n <= kel.length; i++) {
+    const parca = kel.slice(i, i + n).join(" "), k = Z.dil.kelimeler(parca).map(Z.dil.kok).join(" ");
+    if (B[k]) return parca;
+  }
+  const terim = new Set([].concat(...(Z.H.metinler || []).map(m => m.terimler || [])));
+  const w = kel.find(x => terim.has(Z.dil.kok(Z.dil.kelimeler(x)[0] || x)));
+  return w || null;
+}
 function cevapla(mesaj, secenek) {
   secenek = secenek || {};
   const a = algila(mesaj, secenek);
@@ -30,12 +41,15 @@ function cevapla(mesaj, secenek) {
   } else {
     if (typeof s.sonra === "function") s.sonra();
     if (typeof s.n.sonra === "function") s.n.sonra(s);
-    sonuc = { cevap: s.cevap, guven: s.guven, noron: s.noron, kalip: s.kalip || null };
+    sonuc = { cevap: s.cevap, guven: s.guven, noron: s.noron, kalip: s.kalip || null, eylem: s.eylem || null };
+    // Bağlam: konuşulan konuyu hatırla ("o nedir" gibi sonraki sorular için)
+    const konu = s.konu || konuBul(a);
+    if (konu) Z.H.durum.sonKonu = konu;
   }
   // beklenti bir tur sürer; kullanılmadıysa ve süresi bitmediyse kalır
   if (!Z.H.durum.beklenti && eski && eski.kalan > 1 && sonuc.anlamadi) Z.H.durum.beklenti = Object.assign({}, eski, { kalan: eski.kalan - 1 });
   sonuc.adaylar = adaylar.slice(0, 5).map(x => ({ noron: x.noron, cevap: x.cevap, guven: Math.round(x.guven * 100) / 100 }));
-  sonuc.algi = { kelimeler: a.kelimeler, kokler: a.kokler, sayilar: a.sayilar, soru: a.soru, duygu: a.duygu };
+  sonuc.algi = { kelimeler: a.kelimeler, kokler: a.kokler, sayilar: a.sayilar, soru: a.soru, duygu: a.duygu, baglam: a.baglam || null };
   return sonuc;
 }
 // Geri bildirim: tur = "iyi" | "kotu" | "duzelt"

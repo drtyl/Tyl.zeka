@@ -74,6 +74,36 @@ Glia rastgele denemez:
 - **Ekle:** Dosya zihnin içinde `k-…` adıyla durur (★). Zihin senin dosyalarını silmez. Örneğin sınav sorusu olur, böylece zihin bu davranışı korur.
 - **Eklediklerin:** Gör, koda dök (düzenle) ya da sil.
 
+
+### Metin okuma (sohbette 📄)
+- Metni yapıştır ya da .txt dosyası seç. Zihin okurken şunları yapar:
+  - Tanım cümlelerinden kavram öğrenir: "X, ...dır.", "X: ...", "... X denir.", "MAC (minimum alveoler konsantrasyon)".
+  - Sık geçen terimleri ve özeti çıkarır.
+- Sonra şunları sorabilirsin:
+  - "MAC nedir"
+  - "malign hipertermide erken bulgular neler?" → metindeki en uygun cümleyi kaynağıyla gösterir. Nadir geçen sözlere daha çok önem verir.
+  - "metni özetle", "bilmediğin terimler neler", "sevofluran neyle ilgili"
+- **Zihin → Metinler:** okuduğu metinler, özetleri, silme.
+- **Zihin → Harita:** öğrendiği kavramlar ve aralarındaki bağlar. Kendi yerleşim hesabıyla çizilir, kütüphane kullanılmaz.
+- **Sınırı:** Metni insan gibi anlamaz. Cümleleri ve kalıpları kullanır, cevap cümlesini kendisi üretmez. PDF okumaz; metni kopyalayıp yapıştırman gerekir.
+
+### Bağlam
+- "MAC nedir" dedikten sonra "o yaşla nasıl değişir?" diye sorabilirsin. "o / bu / onun / bunu" sözlerini son konuşulan konuyla değiştirir.
+
+### Hatırlatıcı
+- Şöyle yazabilirsin:
+  - "yarın 8'de nöbeti hatırlat"
+  - "20 dakika sonra ilacı hatırlat"
+  - "saat 14:30'da toplantıyı hatırlat"
+  - "cuma akşam annemi aramayı hatırlat"
+- Android uygulamasında telefona gerçek bildirim kurulur; uygulama kapalıyken de gelir. İlk seferde bildirim izni istenir.
+- "hatırlatmalarım" diye sorabilirsin. **Ayarlar → Hatırlatmalar** bölümünden iptal edebilirsin.
+- Telefon pil tasarrufundayken bildirim birkaç dakika gecikebilir.
+
+### Sesli konuşma
+- **Sohbette 🎤:** Telefonun ses tanıması seni dinler ve yazıya çevirir.
+- **Ayarlar → Ses:** cevapları sesli okur (telefonun Türkçe sesiyle).
+
 ### Korumalar
 
 - **Sürümler:** Yapı ya da sistem değişikliğinden önce ve her 10 kabulde bir kodunun kopyası saklanır. Doğum sürümüyle birlikte son 12 sürüm durur. **Zihin → Sürümler** ekranından istediğine dönebilirsin.

@@ -14,15 +14,18 @@ Z.noron({
     let s = /^(.+?)\s+(nedir|ne demek|ne demektir|ne anlama gelir|kimdir|ne)$/i.exec(ham);
     if (s && !/^(sen|ben|o|bu|şu|adım|ismim|saat|bugün|tarih)$/i.test(s[1].trim()) && !/^(en sevdiğim|en sevdiğin)/i.test(s[1])) {
       const kavram = s[1].trim(), t = bul(kavram);
-      if (t) return { cevap: Z.dil.buyukBas(kavram) + ": " + t, guven: 0.93 };
-      return { cevap: "\"" + kavram + "\" nedir bilmiyorum. Bana anlatır mısın?", guven: 0.7, sonra() { Z.H.durum.beklenti = { tur: "tanim", kavram, kalan: 1 }; } };
+      if (t) return { cevap: Z.dil.buyukBas(kavram) + ": " + t, guven: 0.93, konu: kavram };
+      // okuduğu metinlerde geçiyorsa oradan göster
+      const m = Z.okuma ? Z.okuma.ara(kavram, 1) : [];
+      if (m.length && m[0].oran >= 0.99) return { cevap: "Tanımını bilmiyorum ama \"" + m[0].baslik + "\" metninde şöyle geçiyor:\n" + m[0].cumle, guven: 0.75, konu: kavram };
+      return { cevap: "\"" + kavram + "\" nedir bilmiyorum. Bana anlatır mısın?", guven: 0.7, konu: kavram, sonra() { Z.H.durum.beklenti = { tur: "tanim", kavram, kalan: 1 }; } };
     }
     // Beklenen tanım geldi
     if (a.beklenti && a.beklenti.tur === "tanim") {
       if (/^(bilmiyorum|boş ?ver|geç|vazgeç|sonra|önemli değil)/.test(a.metin)) return { cevap: "Peki, sonra öğrenirim.", guven: 0.9 };
       if (!a.soru && a.kelimeler.length >= 1) {
         const kavram = a.beklenti.kavram, tanim = ham.replace(/^(o|şu|bu)\s+/i, "");
-        return { cevap: "Teşekkürler, öğrendim: " + kavram + " — " + tanim, guven: 0.92, sonra() { Z.H.bilgiler[anahtar(kavram)] = tanim; } };
+        return { cevap: "Teşekkürler, öğrendim: " + kavram + " — " + tanim, guven: 0.86, sonra() { Z.H.bilgiler[anahtar(kavram)] = tanim; } };
       }
     }
     // Cümle: "X bir Ydir", "X demek Y demektir"

@@ -11,6 +11,9 @@ onmessage = function (e) {
     else if (d.tur === "evrim") cevap = motor.evrimAdim(d.butce);
     else if (d.tur === "saglik") cevap = motor.saglik();
     else if (d.tur === "bilgi") cevap = motor.bilgi();
+    else if (d.tur === "oku") cevap = motor.oku(d.baslik, d.metin);
+    else if (d.tur === "metinSil") cevap = motor.metinSil(d.id);
+    else if (d.tur === "harita") cevap = motor.harita();
     else if (d.tur === "dene") cevap = motor.dene(d.degisiklik, d.ornekler);
     else if (d.tur === "ekle") cevap = motor.ekle(d.degisiklik, d.ornekler, d.zorla);
     else throw new Error("bilinmeyen istek: " + d.tur);
