@@ -2,7 +2,7 @@
 // Görevleri: zihni dosyalarından başlatmak, işçiyle konuşmak, kendini geliştirmesini sürdürmek,
 // her değişikliği kaydetmek (gelişim günlüğü), sürüm tutmak, bozulursa geri dönmek (güvenli açılış) ve yedek almak.
 (function (kok) {
-  const TOHUM_SURUM = 3;
+  const TOHUM_SURUM = 4;
   const Z_ON = "zihin/", GUNLUK = "cekirdek/gunluk.json", IST = "cekirdek/istatistik.json", SURUMLER = "cekirdek/surumler.json", ACILIS = "cekirdek/acilis.json", AYAR = "cekirdek/ayarlar.json";
   const json = (y, varsayilan) => { try { const s = Depo.oku(y); return s ? JSON.parse(s) : varsayilan; } catch (e) { return varsayilan; } };
   const bekle = ms => new Promise(r => setTimeout(r, ms));

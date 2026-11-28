@@ -386,6 +386,18 @@ Z.arac("k-ornek", function (x) {
   return typeof x === "string" ? x + "!" : undefined;
 }, "sonuna ünlem koyar");
 `;
+const SABLON_ALGI = `// Senin algı nöronun: mesajı cevap nöronlarından önce işler (a nesnesine bilgi ekler)
+Z.noron({
+  ad: "k-ornek", tur: "algi", aciklama: "mesajda ünlem var mı bakar",
+  calis(a) { a.unlem = a.ham.includes("!"); return true; }
+});
+`;
+const SABLON_SISTEM = `// Düşünme eklentisi: zihnin kod yazma (glia) yöntemlerine yeni bir yöntem ekler.
+// o.kalanSorular: çözemediği sınav soruları. Bir öneri döndür: { tur, baslik, ayrinti, dosyalar: { yol: kod } }
+Z.glia.yontemEkle("k-ornek", function (o) {
+  return { bos: true, baslik: "örnek yöntem: önerim yok" };
+}, 0.1);
+`;
 const slug = s => String(s).toLocaleLowerCase("tr").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
 async function ekleCiz(k) {
   if (!aracListe) { const b = await C.bilgi(); aracListe = b ? b.araclar : []; }
@@ -414,14 +426,14 @@ async function ekleCiz(k) {
     };
     $("ekNe").onchange = neCiz; neCiz();
   } else {
-    f.innerHTML = `<label>Tür</label><select id="ekTur"><option value="noron">Nöron (mesaja cevap verir)</option><option value="arac">Araç (nöronların kullandığı fonksiyon)</option></select>
+    f.innerHTML = `<label>Tür</label><select id="ekTur"><option value="noron">Nöron (mesaja cevap verir)</option><option value="algi">Algı nöronu (mesajı anlamlandırır)</option><option value="arac">Araç (nöronların kullandığı fonksiyon)</option><option value="sistem">Düşünme eklentisi (zihnin kod yazma ve düşünme yöntemi)</option></select>
       <label>Adı</label><input id="ekAd" placeholder="ör. kahve">
       <label>Kod</label><textarea class="kod" id="ekKod" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
       <label>Örnek mesaj (önerilir)</label><input id="ekOrnek">
       <label>Bu örneğe beklediğin cevap</label><input id="ekBeklenen">
       <div class="dugmeler"><button class="dugme" id="ekDene">Dene</button><button class="dugme ana" id="ekEkle" disabled>Ekle</button></div><div id="ekSonuc"></div>`;
     $("ekKod").value = SABLON_NORON;
-    $("ekTur").onchange = () => { $("ekKod").value = $("ekTur").value === "arac" ? SABLON_ARAC : SABLON_NORON; };
+    $("ekTur").onchange = () => { const t = $("ekTur").value; $("ekKod").value = t === "arac" ? SABLON_ARAC : t === "sistem" ? SABLON_SISTEM : t === "algi" ? SABLON_ALGI : SABLON_NORON; };
   }
   const topla = () => {
     const ad = slug($("ekAd").value); if (!ad) throw new Error("Bir ad yaz.");
@@ -442,7 +454,7 @@ async function ekleCiz(k) {
       }
     } else {
       kod = $("ekKod").value;
-      yol = ($("ekTur").value === "arac" ? "araclar/k-" : "noronlar/cevap/k-") + ad + ".js";
+      yol = ({ arac: "araclar/k-", algi: "noronlar/algi/k-", sistem: "sistem/k-" }[$("ekTur").value] || "noronlar/cevap/k-") + ad + ".js";
     }
     return { degisiklik: { [yol]: kod }, ornekler, ad: "k-" + ad };
   };
@@ -475,7 +487,7 @@ async function ekleCiz(k) {
     const d = document.createElement("div"); d.className = "kart";
     d.innerHTML = `<b style="font-family:ui-monospace,monospace">${esc(x.yol)}</b><div class="dugmeler"><button class="dugme kucuk gor">Gör</button><button class="dugme kucuk duzenle">Koda dök</button><button class="dugme kucuk uyari sil">Sil</button></div>`;
     d.querySelector(".gor").onclick = () => dosyaGoster(x.yol);
-    d.querySelector(".duzenle").onclick = () => { ekKip = "kod"; zihinCiz().then(() => { $("ekTur").value = x.yol.startsWith("araclar/") ? "arac" : "noron"; $("ekAd").value = x.yol.replace(/^.*\/k-|\.js$/g, ""); $("ekKod").value = x.kod; $("ekKod").scrollIntoView({ block: "center" }); }); };
+    d.querySelector(".duzenle").onclick = () => { ekKip = "kod"; zihinCiz().then(() => { $("ekTur").value = x.yol.startsWith("araclar/") ? "arac" : x.yol.startsWith("sistem/") ? "sistem" : x.yol.startsWith("noronlar/algi/") ? "algi" : "noron"; $("ekAd").value = x.yol.replace(/^.*\/k-|\.js$/g, ""); $("ekKod").value = x.kod; $("ekKod").scrollIntoView({ block: "center" }); }); };
     const sil = d.querySelector(".sil");
     sil.onclick = async () => {
       if (sil.dataset.emin !== "1") { sil.dataset.emin = "1"; sil.textContent = "Emin misin? Tekrar dokun"; return; }

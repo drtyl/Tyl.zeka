@@ -14,7 +14,10 @@ function itibar(ad) {
 function tetikOrani(a, tetik) {
   if (!tetik || !tetik.length) return 0;
   const set = new Set(KOK_ILE_ESLE ? a.kokler : a.kelimeler);
-  let var_ = 0; for (const t of tetik) if (set.has(KOK_ILE_ESLE ? Z.dil.kok(t) : t)) var_++;
+  // tetik kök halinde saklanır; kök bulma her zaman aynı sonucu vermeyebilir ("ünitesi"→"ünite" ama "ünite"→"üni"), ikisine de bakılır
+  // ilk 4 harfi aynı olan uzun sözler de aynı sayılır (çoğulu / çoğul, kitabı / kitap)
+  const benzer = t => t.length >= 4 && Array.from(set).some(k => k.length >= 4 && k.slice(0, 4) === t.slice(0, 4));
+  let var_ = 0; for (const t of tetik) if (set.has(t) || (KOK_ILE_ESLE && (set.has(Z.dil.kok(t)) || benzer(t)))) var_++;
   return var_ / tetik.length;
 }
 // Argüman çıkarıcılar: mesajın hangi parçası işlenecek
@@ -31,7 +34,7 @@ const ARGUMANLAR = {
   kelimeListesi: (a, kalan) => kalan.length >= 2 ? kalan.slice() : undefined
 };
 function kalanKelimeler(a, tetik) {
-  const t = new Set((tetik || []).map(x => Z.dil.kok(x)));
+  const t = new Set((tetik || []).flatMap(x => [x, Z.dil.kok(x)]));
   return a.ham.split(/\s+/).map(k => k.replace(/[.,!?;:]+$/g, "")).filter(k => k && !t.has(Z.dil.kok(Z.dil.kelimeler(k)[0] || k)) && !/^-?\d+([.,]\d+)?$/.test(k));
 }
 function aracCalistir(zincir, girdi) {

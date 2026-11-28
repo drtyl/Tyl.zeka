@@ -198,7 +198,7 @@
       return { sonuc, yazilar, istatistik: ist };
     }
     // ---------- SENİN EKLEDİKLERİN: önce dene (sınav kapısı), sonra ekle ----------
-    const KULLANICI = /^(noronlar\/cevap|araclar)\/k-[a-z0-9\-]+\.js$/;
+    const KULLANICI = /^(noronlar\/cevap|noronlar\/algi|araclar|sistem)\/k-[a-z0-9\-]+\.js$/;
     function dene(degisiklik, ornekler) {
       hazir();
       for (const y in degisiklik) if (!KULLANICI.test(y)) throw new Error(y + ": yalnızca senin dosyaların (k-…) eklenip silinebilir");

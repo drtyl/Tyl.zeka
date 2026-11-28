@@ -155,7 +155,7 @@ function noronOner(o, q, tetik, arguman, arac, u, neden) {
   const ad = "e" + o.sayac();
   const bilgi = arac.length ? arac.map(x => (Z.aracBilgi[x] || x)).join(", sonra ") : "aynen kullanır";
   const n = { ad, tur: "cevap", evrim: true, yapi: "donusum", tetik, arguman, arac, onEk: u.onEk, sonEk: u.sonEk, guven,
-    aciklama: "\"" + tetik.join(" ") + "\" denince " + ARG_AD[arguman] + " için: " + bilgi, dogum: o.adim, ornek: q.adimlar[0] };
+    aciklama: "\"" + tetik.join(" ") + "\" denince " + (ARG_AD[arguman] || arguman) + " için: " + bilgi, dogum: o.adim, ornek: q.adimlar[0] };
   const kod = "// Evrimle doğdu (adım " + o.adim + "): \"" + q.adimlar[0][0].replace(/\n/g, " ") + "\" → \"" + q.adimlar[0][1].replace(/\n/g, " ") + "\"\n" +
     "Z.noron(" + JSON.stringify(n, null, 1) + ");\n";
   return { tur: "genelle", baslik: "Yeni nöron yazdı: " + ad, ayrinti: n.aciklama + (neden ? ". Neden: " + neden + "." : ""), dosyalar: { ["noronlar/cevap/" + ad + ".js"]: kod } };
@@ -244,6 +244,9 @@ function gliaOgren(o) {
   return { tur: "gliaOgren", bagimsiz: true, istatistikSifirla: true, baslik: "Glia kendi kurallarını ayarladı", ayrinti: Object.keys(yeni).map(k => k + " " + Math.round(ORANLAR[k] * 100) + "→" + Math.round(yeni[k] * 100) + "%").join(", "), dosyalar: { "sistem/glia.js": kod } };
 }
 const YONTEMLER = { genelle, tetikBudama, argumanDegistir, budama, ayar, kesif, gliaOgren };
+// EKLENTİLER: senin (ya da zihnin) yazdığı düşünme yöntemleri buraya eklenir: Z.glia.yontemEkle("ad", function (o) {...}, oran)
+const EK = {};
+function yontemEkle(ad, f, oran) { if (typeof f === "function") EK[ad] = { f, oran: typeof oran === "number" ? oran : 0.2 }; }
 function oner(o) {
   // Çözülecek soru yoksa boşuna rastgele denemez: ara sıra sadeleşir, yoksa yeni şey öğretilmesini bekler
   if (!o.kalanSorular.length) {
@@ -251,12 +254,14 @@ function oner(o) {
     return { bos: true, bekle: true, yontem: "bekle", baslik: "Bütün sınavları geçiyorum; yeni bir şey öğretmeni bekliyorum." };
   }
   const or = Object.assign({}, ORANLAR);
+  for (const k in EK) or[k] = EK[k].oran;
   if (!o.kalanSorular.some(q => q.adimlar.length === 1 && q.adimlar[0][1])) or.genelle = 0; else or.genelle = Math.max(or.genelle, 0.35);
   let top = 0; for (const k in or) top += or[k];
   let r = o.rnd() * top, yontem = "kesif";
   for (const k in or) { r -= or[k]; if (r <= 0) { yontem = k; break; } }
-  const p = YONTEMLER[yontem](o);
+  let p; try { p = (YONTEMLER[yontem] || EK[yontem].f)(o); } catch (e) { p = { bos: true, baslik: yontem + " hata verdi: " + e.message }; }
   if (p) p.yontem = yontem;
   return p || { bos: true, yontem, baslik: "" };
 }
-Z.glia = { ORANLAR, oner, aracTurleri };
+// Eklentilerin kullanabileceği yardımcılar
+Z.glia = { ORANLAR, oner, aracTurleri, yontemEkle, eklentiler: EK, yardim: { aracTurleri, uydur, uyum, girdiTuru, ciktiTuru, noronOner, gecerli, ARG_AD } };
