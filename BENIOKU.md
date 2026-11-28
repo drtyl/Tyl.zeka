@@ -1,77 +1,153 @@
-# TYL Fırça — tyl karar sistemiyle öğrenen resim uygulaması
+# Zihin — telefonda yaşayan, kendi kendine gelişen yapay zeka
 
-İsteğinizi yazarsınız; yapay zekâ resmi **piksel fırçasıyla, darbe darbe** çizer. Her darbeyi **tyl** seçer,
-**Groq** hem planlar hem kontrol eder, tyl de Groq'un puanından öğrenir. Aynı tuvalde siz de elle çizebilirsiniz.
+Zihin'e mesaj yazarsın, o cevap verir. Bilmediğini sorar. Cevaplarını 👍 / 👎 / ✎ ile değerlendirirsin.
+Uygulama açıkken arka planda kendi kodunu yazarak gelişir. Sen yalnızca izlersin.
 
-## Bir adım nasıl işler
+## Yapı: değişmez çekirdek + kendini değiştiren zihin
 
-1. Tuvalin küçük bir görüntüsü alınır.
-2. **Groq (planlayıcı)** isteğe ve görüntüye bakar. Durumu ayrık özelliklerle tarif eder (aşama, doluluk, eksik olan)
-   ve 3–6 farklı aday darbe önerir. Her darbenin türü (amaç, bölge, renk ailesi, kalınlık) ve tam yolu vardır.
-3. Bunlar tyl'ye **zarf** olarak gider: hedef (`resim:<konu>`), seçenekler (adaylar), gözlem (durum).
-4. **tyl** kararı verir: G → Y → S'ler (her aday için hafızaya göre analiz) → N (son karar). Uygulamaya yalnızca N'nin
-   seçtiği darbe gelir.
-5. Darbe tuvalin **YZ** katmanına çizilir.
-6. **Groq (kontrolcü)** darbeden önceki ve sonraki görüntüyü karşılaştırır: katkı (−1…+1), istenmeyen etki, genel puan (0–10).
-7. Bu puan tyl'ye **gerçek sonuç** olarak, doğru karar kimliğiyle bildirilir. tyl hangi **tür** darbenin, hangi aşamada ve
-   hangi konuda işe yaradığını öğrenir.
+| Parça | Nerede | Kim değiştirir |
+|---|---|---|
+| **Çekirdek (gövde)**: ekranlar, sınav kapısı, yedek, güvenli açılış, sürümler | `www/` (uygulamanın kendi dosyaları) | Biz (GitHub'dan yeni sürüm) |
+| **Zihin**: dil, nöron şablonu, beyin, glia, nöronlar, araçlar, hafıza, seni tanıması, sınav | Telefonda, uygulamanın içinde gerçek dosyalar | Zihin kendisi |
 
-Hedef puana ulaşınca, adım sınırı dolunca ya da siz durdurunca biter.
+Zihin dosyaları ilk açılışta `tohum/` klasöründeki başlangıç halinden doğar. Sonra uygulamanın içinde büyür; GitHub'a bağlanmak gerekmez.
+**Zihin** sekmesinden bütün dosyalarını görebilirsin. ✦ işareti, dosyayı zihnin kendisinin yazdığını gösterir.
 
-**Öğrenme anahtarı darbenin türüdür, koordinatları değil.** "Manzarada, arka plan aşamasında, üstte, mavi, kalın darbe"
-gibi bilgiler birikir; böylece tyl başka manzara isteklerinde de bu deneyimi kullanır. Başlangıçta Groq'un kendi tahmini
-(`tahmini_etki`) ön bilgi olarak kullanılır; deneyim biriktikçe tyl kendi öğrendiğine güvenir.
+### Zihnin dosyaları
 
-## Dosyalar
+- `sistem/dil.js`: Türkçe bilgisi (kök bulma, sayıları okuma: "yirmi üç" → 23)
+- `sistem/sablon.js`: **nöron şablonu**. Bir nöronun yapısını tanımlar: tetik, girdi, araç zinciri, güven, itibar.
+- `sistem/beyin.js`: algı nöronlarını çalıştırır, cevap nöronlarını yarıştırır, en emin olanı konuşturur, geri bildirimden öğrenir.
+- `sistem/glia.js`: **kendini geliştiren destek hücreleri**. Her adımda bir değişiklik önerir.
+- `noronlar/algi/`: mesajı algılayan nöronlar. Kelimeleri, kökleri, sayıları, soru olup olmadığını, duyguyu bulur ve seni tanır.
+- `noronlar/cevap/`: cevap nöronları. Başlangıçta 14 tane var: selam, veda, hal hatır, teşekkür, hesap, ad, "X nedir" sor-öğren, not al, sevdiklerin, saat/tarih, kendini anlatma, seni tanıma, halini fark etme, benzetme. Zihnin kendi yazdıkları da buraya `e1.js, e2.js…` diye eklenir.
+- `araclar/`: nöronların kullandığı 132 küçük fonksiyon. 114'ü kodlama bilgisi, 18'i Türkçe aracı (hecele, çoğul yap, sayıyı yazıyla yaz…). Zihnin keşfettikleri `kesif*.js` olarak eklenir.
+- `hafiza/`: öğrettiğin cevaplar, kavramlar, notlar, nöronların itibarı
+- `kisi/kullanici.json`: seni nasıl tanıdığı (**Sen** sekmesi)
+- `sinav/sorular.json`: neyi öğrenmeye çalıştığı (**Gelişim** sekmesi)
+- `sohbet/`: konuşma kayıtları
 
-| Dosya | Görev |
-|---|---|
-| `index.html` | Arayüz: tuval, araçlar, katmanlar, YZ paneli, ayarlar, tyl özeti |
-| `resim.js` | Çizim motoru: katmanlar, yumuşak fırça, silgi, kova, damlalık, geri/ileri, PNG, YZ darbesi |
-| `groq.js` | Groq istemcisi: planlayıcı ve kontrolcü, yanıt temizleme |
-| `resim-baglanti.js` | tyl bağlantı bölümü: yukarıdaki 7 adımlık döngü |
-| `tyl.js`, `g/h/y/s/n-0001.tyl`, `ortak.hfz` | tyl 2.0 karar sistemi (değiştirmeden) |
-| `manifest.webmanifest`, `sw.js`, `ikon-*.png` | Telefona kurulabilir uygulama |
-| `test/test-resim.js` | Geliştirme testi (uygulamanın çalışması için gerekmez) |
+### Kendini nasıl geliştiriyor
 
-## Kurulum (GitHub Pages → telefon)
+Glia her adımda bir değişiklik önerir:
 
-1. Bu klasörün içeriğini bir GitHub deposuna yükleyin (`index.html` deponun kökünde olsun).
-2. Depo **Settings → Pages**: kaynak olarak ana dalı (`main`, kök klasör) seçin. Birkaç dakika sonra adres verilir
-   (`https://<kullanıcı>.github.io/<depo>/`).
-3. Telefonda Chrome ile adresi açın → menü → **Ana ekrana ekle / Uygulamayı yükle**.
-4. Uygulamada **⚙︎ Ayarlar** → Groq API anahtarınızı girin → **Bağlantıyı dene** → **Kaydet**.
+1. **Nöron yazma (genelleme):** Çözemediği bir sınav sorusu için kural arar. Örneğin "kalem kelimesini hecele" → "ka-lem" sorusunda "kelime" ve "hecele" sözleri geçince ilk kelimeyi heceleyen bir nöron yazar. Önce en basit açıklamayı dener: sözcüğü aynen kullanmak, sonra tek araç, sonra iki araç arka arkaya. Basit kural genellenir, karmaşık olan ezberler.
+2. **Nöron değiştirme:** kendi yazdığı bir nöronun tetiğini sadeleştirir ya da girdisini değiştirir.
+3. **Budama:** gereksiz nöronu ya da aracı siler.
+4. **Yapı ve sistem değiştirme:** `sablon.js`, `beyin.js`, `dil.js` ve `benzetme.js` içindeki `/*ayar*/` işaretli değerleri değiştirir. Örnekler: "anlamadım" deme eşiği, tetik oranı, kök eşleştirme.
+5. **Araç keşfi:** iki aracı birleştirip yeni bir araç yapar.
+6. **Glia kendini ayarlar:** hangi yöntem daha çok işe yaradıysa onu daha sık dener (`glia.js` içindeki ORANLAR).
 
-**Anahtar güvenliği:** Anahtar koda ve GitHub'a yazılmaz; yalnızca telefonunuzun tarayıcı deposunda durur. Depo herkese
-açık olsa bile anahtarınız görünmez. Başkası uygulamayı açarsa kendi anahtarını girmesi gerekir.
+**Sınav kapısı:** Bir değişiklik ancak hiçbir sınav sorusunu bozmuyor ve en az bir soruyu daha çözüyorsa zihne eklenir. Sadeleştirme ve keşif için "bozmuyor" koşulu yeterlidir.
+Kapı çekirdektedir, zihin onu değiştiremez. Zihin sınav sorularını, hafızayı ve çekirdeği de değiştiremez; yalnızca kendi kod dosyalarını değiştirebilir.
 
-**Güncelleme:** Yeni dosya yüklediğinizde `sw.js` içindeki `SURUM` değerini değiştirin (ör. `tyl-firca-2`); telefon
-eski dosyaları bırakıp yenilerini alır.
+**Sınav soruları nereden gelir:**
 
-## Model
+- **Başlangıç soruları:** 18 temel soru ve 6 hedef soru. Hedef sorular, ilk dakikada kendi yazacağı nöronlarla çözülür.
+- **👍:** "Bu mesaja bu cevap verilmeli" sorusu olur.
+- **👎:** "Bu cevabı bir daha verme" sorusu olur.
+- **✎ (doğrusunu öğretmek):** Öğrettiğin cevap hemen hafızaya girer, yani bir dahaki sefere o cevabı verir. Ayrıca bir **genelleme sorusu** olur. Bu soruda ezber gizlenir, çözmek için kural bulması gerekir. Örneğin "kitap kelimesinin son harfi → p" öğretilince, zihin "son harfi verir" nöronunu yazar ve artık "araba kelimesinin son harfi → a" der.
 
-Varsayılan: `qwen/qwen3.8-27b` (Groq'ta görüntü anlayan ve JSON yanıt modunu destekleyen model; Kasım 2026 itibarıyla
-Groq belgelerine göre). Groq modelleri değişebilir; Ayarlar'dan planlayıcı ve kontrolcü için başka bir görüntü
-modeli adı yazabilirsiniz. Model JSON modunu desteklemezse uygulama bir kez onsuz dener.
+### Korumalar
 
-Her adımda 2 Groq isteği yapılır (planla + kontrol, her biri 1–2 görüntüyle). Ücretsiz hesapta hız sınırına (429)
-takılırsanız uygulama 8 saniye bekleyip bir kez yeniden dener; Ayarlar'dan adımlar arası beklemeyi artırabilirsiniz.
+- **Sürümler:** Yapı ya da sistem değişikliğinden önce ve her 10 kabulde bir kodunun kopyası saklanır. Doğum sürümüyle birlikte son 12 sürüm durur. **Zihin → Sürümler** ekranından istediğine dönebilirsin.
+- **Güvenli açılış:** Zihin açılamazsa ya da açılış yarıda kalırsa çekirdek kendiliğinden son sağlam sürüme döner. O da olmazsa hafızayı koruyarak başlangıç koduna döner. Bu durum denendi: `beyin.js` bilerek bozuldu, uygulama kendiliğinden önceki sürüme döndü ve konuşmaya devam etti.
+- **Takılma:** Bir deneme sonsuz döngüye girerse işçi kapatılır, zihin dosyalarından yeniden kurulur ve deneme zihne eklenmez.
+- **Yapı değişikliğinden sonra sağlık sınaması:** geçemezse değişiklik geri alınır.
 
-## Durum ve sınırlar (dürüstçe)
+### Yedek
 
-- **Gerçek Groq ile test edilmedi.** Bu ortamdan ağa çıkış yok ve anahtarınız bende değil. Döngü, Groq ve tuval
-  taklit edilerek uçtan uca test edildi (`node test/test-resim.js`, 3/3 geçti): 25 adımda 25 darbe çizildi, 25 sonuç
-  öğrenildi, kötü sonuç veren darbe türü yalnızca ilk adımda (Groq'un iyimser ön tahminiyle) seçildi, sonra hiç seçilmedi.
-  Kontrol başarısız olunca sonuç "bilinmiyor" bildirildi ve öğrenilmedi.
-- **İlk gerçek denemede** Groq'un istem metinlerinin (prompt) ayarlanması gerekebilir: aday darbelerin çeşitliliği,
-  koordinatların tutarlılığı ve kontrol puanlarının cömertliği modele göre değişir. Sorun görürseniz günlükteki
-  "Groq:" satırlarını ve tuvalin ekran görüntüsünü gönderin.
-- Fırça darbesi tabanlı çizim yavaş ilerler; 30 darbe basit bir sahnenin taslağını çıkarır, fotoğraf kalitesi beklenmemeli.
-- Bu sürümde yakınlaştırma/kaydırma ve katman birleştirme yok.
+- **Android uygulamasında:** Zihin, uygulama açıkken 30 dakikada bir ve uygulama arka plana geçince telefonun **Belgeler/Zihin** klasörüne kendiliğinden yedek yazar. Haftada bir de tarihli kopya bırakır.
+- **Ayarlar → Yedek al / paylaş:** Yedeği Drive'a, WhatsApp'a ya da e-postaya gönderebilirsin.
+- **Ayarlar → Yedekten yükle:** yedek dosyasını seçince zihin geri gelir.
+- **Uygulama silinip yeniden kurulursa** zihin önce Belgeler'deki yedeği bulmaya çalışır. Android sürümüne göre buna izin verilmeyebilir. O durumda "Yedekten yükle" ile dosyayı seçersin.
 
-## Bu sürümde tyl motorunda yapılan değişiklik
+---
 
-Testte bir zayıflık bulundu: Groq bir darbeye iyimser ön tahmin verdiğinde, tyl yeni bir aşamaya geçince önceki kötü
-deneyimini yeterince taşımıyor ve aynı hatayı tekrarlıyordu. Düzeltme: S'nin `risk_olc` işlemi artık öğrenilmiş riski
-benzer durumlara da (özellik bazında, sınırlı ağırlıkla) aktarıyor; `s-0001.tyl`'ye `risk_aktarim_agirligi` eklendi.
-tyl'nin 24 testi bu değişiklikle de geçiyor; yılan simülasyonunda sonuçlar önceki düzeyde.
+## Telefondan kurulum
+
+### 1) Dosyaları GitHub'a yükle
+
+Yeni, boş bir depo aç, örneğin `zihin`. Zip'in içindekileri deponun **köküne** yükle:
+`www/`, `tohum/`, `araclar/`, `android-ikon/`, `test/`, `.github/`, `package.json`, `capacitor.config.json`, `.gitignore`, `BENIOKU.md`
+
+- **Spck Editor ile (önerilen):** Zip'i içe aktar (Import ZIP), sonra Git ile depoya gönder (commit + push).
+- **GitHub sitesinden:**
+  - Add file → Upload files ile dosyaları klasör klasör yükle.
+  - `.github/workflows/apk.yml` dosyası gizli bir klasörde. Onu yüklemek yerine şöyle oluşturmak daha kolay: Add file → **Create new file** → ad kısmına `.github/workflows/apk.yml` yaz → zip'teki içeriği yapıştır → Commit.
+
+### 2) İmza anahtarı (bir kez, çok önemli)
+
+Bu anahtar, her yeni APK'nın eskisinin **üzerine** kurulmasını sağlar. Böylece güncellemede zihin silinmez.
+
+1. Depo → **Settings → Secrets and variables → Actions → New repository secret**
+2. Ad: `ANAHTAR_DOSYASI`, değer: `ANAHTAR_DOSYASI.txt` dosyasının içindeki uzun yazının tamamı.
+3. Bir tane daha ekle. Ad: `ANAHTAR_SIFRESI`, değer: `ANAHTAR_SIFRESI.txt` dosyasının içindeki yazı.
+
+Bu iki dosyayı **depoya yükleme**, kimseyle paylaşma ve kaybetme. Telefonda bir yere sakla. Anahtar kaybolursa yeni anahtarla derlenen uygulama eskisinin üzerine kurulamaz. O zaman önce yedek alıp uygulamayı silmen, sonra yedekten yüklemen gerekir.
+
+### 3) APK'yı al
+
+- Dosyaları gönderdiğinde (push) GitHub kendiliğinden derlemeye başlar. **Actions** sekmesinde "APK derle" işi 5–10 dakika sürer.
+- Bitince depo ana sayfasında **Releases → Zihin N → Zihin-N.apk** dosyasına dokun ve indir.
+- İndirilen dosyayı aç → "bilinmeyen kaynaklardan yükleme" iznini ver → **Yükle**. Xiaomi bir güvenlik taraması gösterebilir; devam et.
+- **Güncelleme:** yeni dosyaları gönder → yeni Release çıkar → yeni APK'yı kur. Eskisinin üzerine kurulur, zihin korunur.
+- Elle başlatmak için: Actions → APK derle → **Run workflow**.
+
+### 4) Tarayıcıda deneme (isteğe bağlı)
+
+Settings → Pages → klasör olarak `/www` seçilemediği için, `www/` içindekileri ayrı bir depoya koyup Pages'i açabilirsin.
+Tarayıcı sürümünde zihin Chrome'un deposunda durur, otomatik yedek yoktur. Asıl kullanım APK içindir.
+
+---
+
+## Denemeler (bilgisayarda yapıldı)
+
+**Node (`node test/zihin-deneme.js 300`):**
+
+- Doğuşta 18 nöron ve 132 araç vardı; sınav 18/24.
+- Konuşma testi:
+  - selam, ad hatırlama
+  - "12 ile 7'yi topla", "yirmi üç artı on dokuz", "250'nin yüzde 20'si"
+  - "entübasyon nedir" → bilmiyorum, anlatır mısın → öğrendi → sonra doğru anlattı
+  - not alma, sevdiklerin, "beni tanıyor musun" (ad, mesaj sayısı, yazdığı saat, sık kelimeler)
+- Öğretme: "Ali nasılsın" → "İyiyim Ali, sen nasılsın?", "masa kelimesini büyük harfle yaz" → "MASA", "kitap kelimesinin son harfi" → "p".
+- Kendi kendine gelişme: 300 adımda (≈2 sn) 9 nöron yazdı ve sınav 28/28 oldu. Dört ayrı denemede de sonuç 28/28.
+- Kendi yazdığı nöronlar yeni örnekleri doğru cevapladı:
+  - "defter kelimesini hecele" → def-ter
+  - "kalem kelimesinin çoğulu" → kalemler
+  - "48 sayısını yazıyla yaz" → kırk sekiz
+  - "İstanbul kaç harfli" → 8
+  - "29 asal mı" → asal
+  - "kalem kelimesini tersten yaz" → melak
+  - "elma kelimesini büyük harfle yaz" → ELMA
+  - "araba kelimesinin son harfi" → a
+  - "Mehmet nasılsın" → İyiyim Mehmet, sen nasılsın?
+
+**Telefon boyutunda tarayıcı (`test/telefon-denemesi.js`):**
+
+- Sohbet, öğretme ve 👍 çalıştı.
+- 20 saniyede 7 kendi nöronu yazdı; sınav 26/26 oldu.
+- Kapatıp açınca konuşma ve zihin korundu.
+- `beyin.js` bozuldu → güvenli açılış önceki sürüme döndü → zihin konuşmaya devam etti.
+- Yedek indirildi. Sayfa hatası yok.
+
+## Dürüst sınırlar
+
+- **APK derlemesini burada deneyemedim:** bu ortamın internet erişimi kapalı. İş akışı Capacitor 6'nın standart adımlarını kullanıyor. İlk derleme hata verirse Actions'taki kırmızı adımın ekran görüntüsünü gönder, düzeltirim. Android'e özgü kısımlar (Belgeler'e yedek, paylaşma) da telefonda ilk kez denenecek.
+- **Zihin sınırlı bir dil anlayışına sahip.** Şunlarla çalışıyor:
+  - kalıplar
+  - öğrettiklerin
+  - mesajdaki sözleri araçlarla işleyen kurallar
+
+  Serbest sohbet etmez. Her ✎ ile biraz daha büyür.
+- **Kendi yazdığı kurallar bazen fazla genelleyebilir.** Örneğin "nasıl" geçen her mesaja aynı kalıpla cevap verebilir. 👎 verirsen bu bir sınav sorusu olur. Zihin o nöronu düzeltmeye ya da budamaya çalışır.
+- **Yapı ve sistem değişiklikleri seyrek kabul edilir.** Kapı yalnızca ölçülebilir iyileşmeye izin veriyor. Bütün sorular çözülmüşse değiştirecek bir sebebi kalmaz; yeni şeyler öğrettikçe yeniden dener.
+- **Telefon uygulama kapalıyken ya da ekran kilitliyken gelişme durur**, açınca devam eder.
+- **Ses:** sesli okuma tarayıcıda çalışıyor. Android uygulamasının içinde cihaza göre çalışmayabilir. Yazarken klavyenin mikrofonuyla konuşabilirsin.
+
+## Geliştirme notu
+
+- Zihnin başlangıç hali `tohum/` klasöründe durur.
+- Değiştirirsen `node araclar/tohum-paketle.js` ile `www/tohum.js`'yi yeniden üret. GitHub'daki derleme bunu kendisi de yapar.
+- Telefondaki mevcut zihin silinmez. Yeni sürümde eklenen başlangıç dosyaları, `cekirdek.js` içindeki `TOHUM_SURUM` artırılınca eksik olanlar olarak eklenir.

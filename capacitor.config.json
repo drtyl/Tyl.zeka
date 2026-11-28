@@ -1,0 +1,6 @@
+{
+  "appId": "com.doktorbey.zihin",
+  "appName": "Zihin",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0c0f14" }
+}
