@@ -20,7 +20,7 @@ Zihin dosyaları ilk açılışta `tohum/` klasöründeki başlangıç halinden 
 - `sistem/beyin.js`: algı nöronlarını çalıştırır, cevap nöronlarını yarıştırır, en emin olanı konuşturur, geri bildirimden öğrenir.
 - `sistem/glia.js`: **kendini geliştiren destek hücreleri**. Her adımda bir değişiklik önerir.
 - `noronlar/algi/`: mesajı algılayan nöronlar. Kelimeleri, kökleri, sayıları, soru olup olmadığını, duyguyu bulur ve seni tanır.
-- `noronlar/cevap/`: cevap nöronları. Başlangıçta 14 tane var: selam, veda, hal hatır, teşekkür, hesap, ad, "X nedir" sor-öğren,not al, sevdiklerin, saat/tarih, kendini anlatma, seni tanıma, halini fark etme, benzetme. Zihnin kendi yazdıkları da buraya `e1.js, e2.js…` diye eklenir.
+- `noronlar/cevap/`: cevap nöronları. Başlangıçta 14 tane var: selam, veda, hal hatır, teşekkür, hesap, ad, "X nedir" sor-öğren, not al, sevdiklerin, saat/tarih, kendini anlatma, seni tanıma, halini fark etme, benzetme. Zihnin kendi yazdıkları da buraya `e1.js, e2.js…` diye eklenir.
 - `araclar/`: nöronların kullandığı 132 küçük fonksiyon. 114'ü kodlama bilgisi, 18'i Türkçe aracı (hecele, çoğul yap, sayıyı yazıyla yaz…). Zihnin keşfettikleri `kesif*.js` olarak eklenir.
 - `hafiza/`: öğrettiğin cevaplar, kavramlar, notlar, nöronların itibarı
 - `kisi/kullanici.json`: seni nasıl tanıdığı (**Sen** sekmesi)
@@ -47,6 +47,32 @@ Kapı çekirdektedir, zihin onu değiştiremez. Zihin sınav sorularını, hafı
 - **👍:** "Bu mesaja bu cevap verilmeli" sorusu olur.
 - **👎:** "Bu cevabı bir daha verme" sorusu olur.
 - **✎ (doğrusunu öğretmek):** Öğrettiğin cevap hemen hafızaya girer, yani bir dahaki sefere o cevabı verir. Ayrıca bir **genelleme sorusu** olur. Bu soruda ezber gizlenir, çözmek için kural bulması gerekir. Örneğin "kitap kelimesinin son harfi → p" öğretilince, zihin "son harfi verir" nöronunu yazar ve artık "araba kelimesinin son harfi → a" der.
+
+### Bilinçli deneme
+
+Glia rastgele denemez:
+
+- **Önce bilgiye bakar.** Mesajdaki sözler bir aracın açıklamasında geçiyorsa önce o aracı dener. Örneğin "kaç heceli" sözü `heceSay` aracının açıklamasında geçer.
+- **Bütün olası açıklamaları toplayıp puanlar:**
+  - Açıklamayla uyum
+  - Başka örneklere de uyması
+  - Basitlik (zincir kısa mı)
+  - Ezber olmaması
+- **Neden o kuralı seçtiğini günlüğe yazar.** Örnek: *Neden: "kaç, heceli" sözü heceSay aracının açıklamasında geçiyor; 8 olası açıklama arasından seçti.*
+- **Ayar değiştirirken yönü bilir.** Çözemediği sorularda çok "anlamadım" diyorsa eşiği düşürür, yanlış cevap veriyorsa yükseltir.
+- **Çözecek soru yoksa bekler.** Boşuna deneme yapmaz; "yeni bir şey öğretmeni bekliyorum" der. Pili de korur.
+- **Takılan denemeler atılır.** Sonsuz döngüye giren denemeler zihne eklenmez, günlüğe de yazılmaz; yalnızca sayılır. Araçlara çok büyük sayı ya da uzun metin girmez; bu da takılmaları önler.
+
+### Uygulamanın içinden özellik ekleme (Zihin → ＋ Özellik ekle)
+
+- **Kalıpla (kodsuz):** "Mesajda şu sözler geçince" → "şu cevabı versin" (`{ad}` adınla değişir) ya da "şu aracı şuna uygulasın".
+- **Kodla:** Nöron ya da araç kodunu yazarsın; şablonu hazır gelir.
+- **Dene:** Kod yapay çalıştırma alanında ve sınavda denenir. Sonuçta şunlar görünür:
+  - Örneğine ne cevap verdi.
+  - Bozduğu sınav soruları.
+  - Sözdizimi hatası ya da sonsuz döngü.
+- **Ekle:** Dosya zihnin içinde `k-…` adıyla durur (★). Zihin senin dosyalarını silmez. Örneğin sınav sorusu olur, böylece zihin bu davranışı korur.
+- **Eklediklerin:** Gör, koda dök (düzenle) ya da sil.
 
 ### Korumalar
 
@@ -150,4 +176,8 @@ Tarayıcı sürümünde zihin Chrome'un deposunda durur, otomatik yedek yoktur. 
 
 - Zihnin başlangıç hali `tohum/` klasöründe durur.
 - Değiştirirsen `node araclar/tohum-paketle.js` ile `www/tohum.js`'yi yeniden üret. GitHub'daki derleme bunu kendisi de yapar.
+- `TOHUM_SURUM` artınca:
+  - Eksik başlangıç dosyaları eklenir.
+  - `sistem/` dosyaları yenilenir; zihnin kendi bulduğu `/*ayar*/` değerleri yeni dosyaya taşınır.
+  - Yenilemeden önce sürüm alınır.
 - Telefondaki mevcut zihin silinmez. Yeni sürümde eklenen başlangıç dosyaları, `cekirdek.js` içindeki `TOHUM_SURUM` artırılınca eksik olanlar olarak eklenir.

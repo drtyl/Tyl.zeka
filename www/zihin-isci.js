@@ -11,6 +11,8 @@ onmessage = function (e) {
     else if (d.tur === "evrim") cevap = motor.evrimAdim(d.butce);
     else if (d.tur === "saglik") cevap = motor.saglik();
     else if (d.tur === "bilgi") cevap = motor.bilgi();
+    else if (d.tur === "dene") cevap = motor.dene(d.degisiklik, d.ornekler);
+    else if (d.tur === "ekle") cevap = motor.ekle(d.degisiklik, d.ornekler, d.zorla);
     else throw new Error("bilinmeyen istek: " + d.tur);
     postMessage({ no: d.no, ok: true, cevap });
   } catch (x) { postMessage({ no: d.no, ok: false, hata: String((x && x.message) || x) }); }

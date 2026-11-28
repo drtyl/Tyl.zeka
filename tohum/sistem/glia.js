@@ -1,7 +1,7 @@
 // sistem/glia.js — GLİA: zihnin kendini geliştiren destek hücreleri.
 // Her adımda bir değişiklik ÖNERİR; değişikliği çekirdeğin sınav kapısı dener: konuşma sınavında hiçbir şey bozulmuyor ve
 // en az bir soru daha doğru cevaplanıyorsa zihne eklenir. Glia kendi oranlarını da (ORANLAR) deneyimle ayarlar.
-const ORANLAR = /*oranlar*/{"genelle":0.5,"tetikBudama":0.1,"argumanDegistir":0.06,"budama":0.06,"ayar":0.14,"kesif":0.03,"gliaOgren":0.08}/*son*/;
+const ORANLAR = /*oranlar*/{"genelle":0.6,"tetikBudama":0.1,"argumanDegistir":0.06,"budama":0.06,"ayar":0.12,"kesif":0,"gliaOgren":0.06}/*son*/;
 const KESIF_SINIRI = /*ayar*/80;
 const DERINLIK2 = /*ayar*/true;
 
@@ -18,7 +18,7 @@ function aracTurleri() {
       let ok = 0, farkli = new Set();
       for (const g of ORNEK[tur]) { try { const v = tur === "ikiSayi" ? f(g[0], g[1]) : f(Array.isArray(g) ? g.slice() : g); if (gecerli(v)) { ok++; farkli.add(Z.dil.yaz(v)); } } catch (e) {} }
       let ayni = 0; for (const g of ORNEK[tur]) { try { const v = tur === "ikiSayi" ? f(g[0], g[1]) : f(Array.isArray(g) ? g.slice() : g); if (Z.dil.yaz(v) === Z.dil.yaz(g)) ayni++; } catch (e) {} }
-      if (ok === ORNEK[tur].length && farkli.size > 1 && ayni * 2 < ok) T[ad][tur] = true;
+      if (ok >= ORNEK[tur].length - 1 && farkli.size > 1 && ayni * 2 < ok) T[ad][tur] = true;   // bir örnekte (ör. 0) çalışmaması sorun değil
     }
   }
   return (Z._aracTur = T);
@@ -44,6 +44,23 @@ function uydur(v, beklenen) {
   }
   return null;
 }
+// ---------- BİLGİ: araçların açıklamaları. Mesajdaki sözler bir aracın açıklamasında geçiyorsa önce o denenir ----------
+function aracKokleri() {
+  if (Z._aracKok) return Z._aracKok;
+  const K = {};
+  for (const ad in Z.araclar) {
+    const metin = (Z.aracBilgi[ad] || "") + " " + ad.replace(/([a-zçğıöşü])([A-ZÇĞİÖŞÜ])/g, "$1 $2");
+    K[ad] = new Set(Z.dil.kelimeler(metin).map(Z.dil.kok).filter(k => k.length >= 3).map(k => k.slice(0, 4)));
+  }
+  return (Z._aracKok = K);
+}
+// Araç zinciri ile mesajdaki ipucu sözlerin uyumu: kaç ipucu sözü araçların açıklamasında geçiyor
+function uyum(zincir, ipuclari) {
+  const K = aracKokleri(); let u = 0; const bulunan = [];
+  for (const i of ipuclari) { const k = i.slice(0, 4); if (k.length >= 3 && zincir.some(ad => K[ad] && K[ad].has(k))) { u++; bulunan.push(i); } }
+  return { u, bulunan };
+}
+
 // ---------- 1) GENELLE: çözülemeyen bir sınav sorusuna kural yazan nöron ----------
 function genelle(o) {
   const q = o.rnd.sec(o.kalanSorular.filter(q => q.adimlar.length === 1 && q.adimlar[0][1]));
@@ -74,27 +91,63 @@ function genelle(o) {
     hazir.push({ tetik, arguman: d.arguman, g, gt: girdiTuru(g), puan: bilinen - ozel - tetikBilinen });
   }
   hazir.sort((x, y) => x.puan - y.puan);
-  for (const d of hazir) { const u = uydur(d.g, beklenen); if (u && (u.onEk + u.sonEk).trim()) return noronOner(o, q, d.tetik, d.arguman, [], u); }
-  for (const d of hazir) for (const ad of araclar) {
-    if (!T[ad][d.gt]) continue;
-    let v; try { v = Z.sablon.aracCalistir([ad], d.g); } catch (e) { continue; }
-    const u = uydur(v, beklenen); if (u) return noronOner(o, q, d.tetik, d.arguman, [ad], u);
-  }
-  if (DERINLIK2) for (const d of hazir) for (const ad of o.rnd.karistir(araclar.filter(x => T[x][d.gt]))) {
-    if (Date.now() > o.bitis) break;
-    let v; try { v = Z.sablon.aracCalistir([ad], d.g); } catch (e) { continue; }
-    const ct = ciktiTuru(v); if (!ct) continue;
-    for (const ad2 of araclar) {
-      if (!T[ad2][ct]) continue;
-      let v2; try { v2 = Z.sablon.aracCalistir([ad2], v); } catch (e) { continue; }
-      const u = uydur(v2, beklenen); if (u) return noronOner(o, q, d.tetik, d.arguman, [ad, ad2], u);
+  // BİLİNÇLİ ARAMA: bütün uyan açıklamaları topla, en iyisini seç.
+  // Puan = araç açıklamasının mesajla uyumu (bilgi) + başka örneklere de uyması (genelleme) − karmaşıklık − ezber
+  const benzerSorular = o.kalanSorular.filter(x => x !== q && x.adimlar.length === 1 && x.adimlar[0][1]);
+  const adaylar = [];
+  const ekle = (d, zincir, u, derinlik) => {
+    const uy = uyum(zincir, d.tetik);
+    let digerleri = 0;
+    for (const x of benzerSorular) {
+      const ax = Z.beyin.algila(x.adimlar[0][0], { sinav: true });
+      if (Z.sablon.tetikOrani(ax, d.tetik) < 1) continue;
+      const gx = Z.sablon.ARGUMANLAR[d.arguman](ax, Z.sablon.kalanKelimeler(ax, d.tetik));
+      if (gx === undefined || gx === "") continue;
+      let vx; try { vx = Z.sablon.aracCalistir(zincir, gx); } catch (e) { continue; }
+      const ux = uydur(vx, x.adimlar[0][1]); if (ux && ux.onEk === u.onEk && ux.sonEk === u.sonEk) digerleri++;
     }
+    const ezber = (u.onEk + u.sonEk).replace(/\s/g, "").length > 0 ? 1 : 0;
+    adaylar.push({ d, zincir, u, uy, digerleri, puan: 3 * uy.u + 2 * digerleri - 0.7 * derinlik - 1.5 * ezber - 0.3 * d.puan });
+  };
+  for (const d of hazir) { const u = uydur(d.g, beklenen); if (u && (u.onEk + u.sonEk).trim()) ekle(d, [], u, 0); }
+  for (const d of hazir) {
+    // önce açıklaması mesajla uyuşan araçlar
+    const sirali = araclar.filter(ad => T[ad][d.gt]).sort((x, y) => uyum([y], d.tetik).u - uyum([x], d.tetik).u);
+    for (const ad of sirali) {
+      let v; try { v = Z.sablon.aracCalistir([ad], d.g); } catch (e) { continue; }
+      const u = uydur(v, beklenen); if (u) ekle(d, [ad], u, 1);
+    }
+  }
+  if (DERINLIK2 && !adaylar.some(x => x.uy.u > 0)) for (const d of hazir) {
+    const birinci = araclar.filter(x => T[x][d.gt]).sort((x, y) => uyum([y], d.tetik).u - uyum([x], d.tetik).u);
+    for (const ad of birinci) {
+      if (Date.now() > o.bitis) break;
+      let v; try { v = Z.sablon.aracCalistir([ad], d.g); } catch (e) { continue; }
+      const ct = ciktiTuru(v); if (!ct) continue;
+      for (const ad2 of araclar) {
+        if (!T[ad2][ct]) continue;
+        let v2; try { v2 = Z.sablon.aracCalistir([ad2], v); } catch (e) { continue; }
+        const u = uydur(v2, beklenen); if (u) ekle(d, [ad, ad2], u, 2);
+      }
+    }
+  }
+  if (adaylar.length) {
+    adaylar.sort((x, y) => y.puan - x.puan);
+    // aynı puanlılar arasında rastlantı: başarısız olan seçim bir dahaki sefere başka adayla denensin
+    const en = adaylar.filter(x => x.puan === adaylar[0].puan);
+    const s = o.rnd.sec(en);
+    const neden = [];
+    if (s.uy.u) neden.push("\"" + s.uy.bulunan.join(", ") + "\" sözü " + s.zincir.join("+") + " aracının açıklamasında geçiyor");
+    if (s.digerleri) neden.push(s.digerleri + " başka örneğe de uyuyor");
+    if (!s.zincir.length) neden.push("sözü aynen kullanıyor");
+    if (adaylar.length > 1) neden.push(adaylar.length + " olası açıklama arasından seçti");
+    return noronOner(o, q, s.d.tetik, s.d.arguman, s.zincir, s.u, neden.join("; "));
   }
   return { bos: true, baslik: "\"" + kisalt(mesaj) + "\" için kural bulamadı" };
 }
 const kisalt = s => (s = String(s)).length > 40 ? s.slice(0, 39) + "…" : s;
 const ARG_AD = { tumu: "kalan sözler", sonKelime: "son kelime", ilkKelime: "ilk kelime", tirnakIci: "tırnak içindeki söz", ilkSayi: "sayı", ikiSayi: "iki sayı", sayiListesi: "sayılar", kelimeListesi: "kelimeler", enUzunKelime: "en uzun kelime" };
-function noronOner(o, q, tetik, arguman, arac, u) {
+function noronOner(o, q, tetik, arguman, arac, u, neden) {
   // Bu mesajda başka bir nöron daha emin cevap veriyorsa, yeni nöron biraz daha emin olmalı (sınav karar verir)
   const a = Z.beyin.algila(q.adimlar[0][0], { sinav: true, gizli: q.gizle || null });
   let rakip = 0; for (const n of Z.noronlar) if (n.tur === "cevap") { const r = n.calis(a); if (r && r.guven > rakip) rakip = r.guven; }
@@ -105,7 +158,7 @@ function noronOner(o, q, tetik, arguman, arac, u) {
     aciklama: "\"" + tetik.join(" ") + "\" denince " + ARG_AD[arguman] + " için: " + bilgi, dogum: o.adim, ornek: q.adimlar[0] };
   const kod = "// Evrimle doğdu (adım " + o.adim + "): \"" + q.adimlar[0][0].replace(/\n/g, " ") + "\" → \"" + q.adimlar[0][1].replace(/\n/g, " ") + "\"\n" +
     "Z.noron(" + JSON.stringify(n, null, 1) + ");\n";
-  return { tur: "genelle", baslik: "Yeni nöron yazdı: " + ad, ayrinti: n.aciklama, dosyalar: { ["noronlar/cevap/" + ad + ".js"]: kod } };
+  return { tur: "genelle", baslik: "Yeni nöron yazdı: " + ad, ayrinti: n.aciklama + (neden ? ". Neden: " + neden + "." : ""), dosyalar: { ["noronlar/cevap/" + ad + ".js"]: kod } };
 }
 // ---------- 2) Evrimle doğmuş nöronları değiştirme ----------
 function evrimNoronlari(o) { return Object.keys(o.dosyalar).filter(y => /^noronlar\/cevap\/e\d+\.js$/.test(y)); }
@@ -142,12 +195,22 @@ function ayar(o) {
   const kod = o.dosyalar[y], re = /(const\s+([A-Z_0-9]+)\s*=\s*)\/\*ayar\*\/(true|false|-?\d+(?:\.\d+)?)/g, l = []; let m;
   while ((m = re.exec(kod))) l.push({ i: m.index, tam: m[0], on: m[1], ad: m[2], deger: m[3] });
   const s = o.rnd.sec(l); if (!s) return null;
+  // Yön bilgisi: çözemediği sorularda çoğunlukla "anlamadım" diyorsa eşikleri düşür, yanlış cevap veriyorsa yükselt
+  let yon = 0;
+  if (/ESIK/.test(s.ad) && o.kalanSorular.length) {
+    let anlamadi = 0, yanlis = 0;
+    for (const q of o.kalanSorular.slice(0, 12)) { const H0 = Z.H; Z.H = JSON.parse(JSON.stringify(H0)); Z.H.durum.beklenti = null; try { const r = Z.beyin.cevapla(q.adimlar[0][0], { sinav: true, gizli: q.gizle || null }); r.anlamadi ? anlamadi++ : yanlis++; } catch (e) {} Z.H = H0; }
+    yon = anlamadi > yanlis ? -1 : yanlis > anlamadi ? 1 : 0;
+  }
   let yeni;
   if (s.deger === "true" || s.deger === "false") yeni = s.deger === "true" ? "false" : "true";
-  else { const v = parseFloat(s.deger), c = o.rnd.sec([0.5, 0.8, 0.9, 1.1, 1.25, 2]); yeni = String(Math.round(Math.max(0, v * c + (v === 0 ? 0.1 : 0)) * 1000) / 1000); if (yeni === s.deger) return null; }
+  else {
+    const v = parseFloat(s.deger), carp = yon < 0 ? [0.8, 0.9] : yon > 0 ? [1.1, 1.25] : [0.8, 0.9, 1.1, 1.25];
+    yeni = String(Math.round(Math.max(0, v * o.rnd.sec(carp) + (v === 0 ? 0.1 : 0)) * 1000) / 1000); if (yeni === s.deger) return null;
+  }
   const yeniKod = kod.slice(0, s.i) + s.on + "/*ayar*/" + yeni + kod.slice(s.i + s.tam.length);
   const duzey = /^sistem\/sablon/.test(y) ? "nöron yapısı" : /^sistem\//.test(y) ? "sistem" : "nöron";
-  return { tur: "ayar", duzey, baslik: "Kendi " + duzey + " ayarını değiştirdi (" + y + ")", ayrinti: s.ad + ": " + s.deger + " → " + yeni, dosyalar: { [y]: yeniKod } };
+  return { tur: "ayar", duzey, baslik: "Kendi " + duzey + " ayarını değiştirdi (" + y + ")", ayrinti: s.ad + ": " + s.deger + " → " + yeni + (yon ? (yon < 0 ? " (çözemediği sorularda çok \"anlamadım\" diyordu)" : " (çözemediği sorularda yanlış cevap veriyordu)") : ""), dosyalar: { [y]: yeniKod } };
 }
 // ---------- 5) Araç keşfi: iki aracı art arda bağlayıp yeni araç yapar ----------
 function kesif(o) {
@@ -182,6 +245,11 @@ function gliaOgren(o) {
 }
 const YONTEMLER = { genelle, tetikBudama, argumanDegistir, budama, ayar, kesif, gliaOgren };
 function oner(o) {
+  // Çözülecek soru yoksa boşuna rastgele denemez: ara sıra sadeleşir, yoksa yeni şey öğretilmesini bekler
+  if (!o.kalanSorular.length) {
+    if (o.rnd() < 0.15) { const p = budama(o); if (p) { p.yontem = "budama"; return p; } }
+    return { bos: true, bekle: true, yontem: "bekle", baslik: "Bütün sınavları geçiyorum; yeni bir şey öğretmeni bekliyorum." };
+  }
   const or = Object.assign({}, ORANLAR);
   if (!o.kalanSorular.some(q => q.adimlar.length === 1 && q.adimlar[0][1])) or.genelle = 0; else or.genelle = Math.max(or.genelle, 0.35);
   let top = 0; for (const k in or) top += or[k];

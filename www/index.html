@@ -71,7 +71,12 @@ h2 { font-size:13px; color:var(--soluk); font-weight:600; margin:18px 0 8px; tex
 .olay .bas { font-size:14px; }
 .olay .ayr { font-size:12.5px; color:var(--soluk); word-wrap:break-word; }
 .olay .zm { font-size:11px; color:#667385; margin-top:2px; }
-.duzey-nöron .ik { color:var(--yesil); } .duzey-nöron-yapısı .ik { color:var(--mor); } .duzey-sistem .ik { color:var(--sari); } .duzey-koruma .ik { color:var(--kirmizi); } .duzey-öğrenme .ik { color:var(--vurgu); } .duzey-araç .ik { color:#7fd1d1; }
+.duzey-nöron .ik { color:var(--yesil); } .duzey-nöron-yapısı .ik { color:var(--mor); } .duzey-sistem .ik { color:var(--sari); } .duzey-koruma .ik { color:var(--kirmizi); } .duzey-öğrenme .ik { color:var(--vurgu); } .duzey-araç .ik { color:#7fd1d1; } .duzey-senin .ik { color:#ffd479; }
+textarea.kod { width:100%; min-height:220px; background:#080b0f; color:#d7e3f4; border:1px solid var(--cizgi); border-radius:10px; padding:10px; font:12.5px/1.45 ui-monospace,Menlo,monospace; white-space:pre; overflow:auto; }
+.form label { display:block; font-size:12.5px; color:var(--soluk); margin:10px 0 4px; }
+.form input, .form select, .form textarea:not(.kod) { width:100%; }
+.form textarea:not(.kod) { background:var(--panel); color:var(--yazi); border:1px solid var(--cizgi); border-radius:10px; padding:8px 10px; font:inherit; min-height:60px; }
+.sonuc-satir { font-size:13px; padding:4px 0; }
 .soru-satir { display:flex; gap:8px; font-size:13px; padding:5px 0; border-bottom:1px solid #1b222c; }
 .soru-satir .d { width:18px; flex:none; }
 .soru-satir .k { color:var(--soluk); font-size:11.5px; }
@@ -130,7 +135,7 @@ svg.cizgi { width:100%; height:60px; display:block; }
   </section>
   <section class="bolum" id="b-zihin">
     <div class="not">Zihnin kendi dosyaları. Hepsi bu telefonda, uygulamanın içinde durur. Zihin bu dosyalara kendisi yazar; sen yalnızca izlersin.</div>
-    <div class="secimler" style="margin-top:10px"><button data-z="dosyalar" class="secili">Dosyalar</button><button data-z="noronlar">Nöronlar</button><button data-z="surumler">Sürümler</button></div>
+    <div class="secimler" style="margin-top:10px"><button data-z="dosyalar" class="secili">Dosyalar</button><button data-z="noronlar">Nöronlar</button><button data-z="surumler">Sürümler</button><button data-z="ekle">＋ Özellik ekle</button></div>
     <div id="zihinIcerik"></div>
   </section>
   <section class="bolum" id="b-sen">
@@ -286,7 +291,7 @@ const sesVar = "speechSynthesis" in window;
 function seslendir(m) { if (!sesVar) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(m); u.lang = "tr-TR"; speechSynthesis.speak(u); } catch (e) {} }
 
 // ---------- Gelişim ----------
-const IKON = { "nöron": "✦", "nöron yapısı": "⬡", "sistem": "⚙", "koruma": "⛨", "öğrenme": "✎", "araç": "⚒" };
+const IKON = { "senin": "★", "nöron": "✦", "nöron yapısı": "⬡", "sistem": "⚙", "koruma": "⛨", "öğrenme": "✎", "araç": "⚒" };
 function gelisimSayilar() {
   const d = C.durum;
   $("gSinav").textContent = d.sinav ? d.sinav.gecen + "/" + d.sinav.toplam : "–";
@@ -309,7 +314,7 @@ async function gelisimCiz() {
   const ist = C.istatistik(), s = ist.sinavGecmisi || [];
   if (s.length > 1) {
     const w = 300, h = 60, mx = Math.max(...s.map(x => x.n)), pts = s.map((x, i) => `${(i / (s.length - 1)) * w},${h - 4 - (x.g / mx) * (h - 8)}`).join(" ");
-    $("gGrafik").innerHTML = `<svg class="cizgi" height="60" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#7c9cff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="not">Çözebildiği sınav sorusu sayısı (zamanla) · keşfettiği araç: ${ist.kesif || 0}</div>`;
+    $("gGrafik").innerHTML = `<svg class="cizgi" height="60" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#7c9cff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="not">Çözebildiği sınav sorusu sayısı (zamanla)${ist.takilan ? " · takılıp atılan deneme: " + ist.takilan : ""}</div>`;
   } else $("gGrafik").textContent = "";
   const b = await C.bilgi(); if (!b) return;
   const k = $("sorular"); k.textContent = "";
@@ -336,9 +341,9 @@ async function zihinCiz() {
     k.insertAdjacentHTML("beforeend", `<div class="not" style="margin-top:10px">${l.length} dosya, ${boyutYaz(top)} · ${esc(Depo.arkaUc)}</div>`);
     for (const kl of Object.keys(gr).sort()) {
       k.insertAdjacentHTML("beforeend", `<div class="klasor">${esc(KLASOR_AD[kl] || kl)}</div>`);
-      for (const f of gr[kl]) { const d = document.createElement("div"); d.className = "dosya"; const ad = f.yol.split("/").pop(); d.innerHTML = `<span>${esc(ad)}${/\/e\d+\.js$|kesif\d+\.js$/.test(f.yol) ? " ✦" : ""}</span><span>${boyutYaz(f.boyut)}</span>`; d.onclick = () => dosyaGoster(f.yol); k.appendChild(d); }
+      for (const f of gr[kl]) { const d = document.createElement("div"); d.className = "dosya"; const ad = f.yol.split("/").pop(); d.innerHTML = `<span>${esc(ad)}${/\/e\d+\.js$|kesif\d+\.js$/.test(f.yol) ? " ✦" : /\/k-[^/]+\.js$/.test(f.yol) ? " ★" : ""}</span><span>${boyutYaz(f.boyut)}</span>`; d.onclick = () => dosyaGoster(f.yol); k.appendChild(d); }
     }
-    k.insertAdjacentHTML("beforeend", `<div class="not" style="margin-top:10px">✦ = zihnin kendi yazdığı dosya</div>`);
+    k.insertAdjacentHTML("beforeend", `<div class="not" style="margin-top:10px">✦ = zihnin kendi yazdığı dosya · ★ = senin eklediğin</div>`);
   }
   if (zSecim === "noronlar") {
     const b = await C.bilgi(); if (!b) return;
@@ -352,6 +357,7 @@ async function zihinCiz() {
     }
     if (b.hatalar.length) k.insertAdjacentHTML("beforeend", `<h2>Çalışmayan dosyalar</h2><div class="kart not">${b.hatalar.map(esc).join("<br>")}</div>`);
   }
+  if (zSecim === "ekle") { ekleCiz(k); return; }
   if (zSecim === "surumler") {
     k.insertAdjacentHTML("beforeend", `<div class="not" style="margin-top:10px">Zihin yapısını değiştirmeden önce ve belirli aralıklarla kendi kodunun kopyasını saklar. Bir değişiklik zihni bozarsa çekirdek kendiliğinden son sağlam sürüme döner. İstersen sen de dönebilirsin.</div>`);
     for (const s of C.surumler().reverse()) {
@@ -361,6 +367,121 @@ async function zihinCiz() {
       b.onclick = async () => { if (b.dataset.emin !== "1") { b.dataset.emin = "1"; b.textContent = "Emin misin? Tekrar dokun"; return; } b.disabled = true; await C.surumeDon(s.no, "Senin isteğinle"); zihinCiz(); };
       k.appendChild(d);
     }
+  }
+}
+// ---------- Özellik ekle: kalıpla (kodsuz) ya da kodla ----------
+let ekKip = "kalip", aracListe = null;
+const ARGUMAN_AD = { sonKelime: "son kelimeye", ilkKelime: "ilk kelimeye", tumu: "tetik dışındaki bütün sözlere", tirnakIci: "tırnak içindeki söze", ilkSayi: "mesajdaki sayıya", ikiSayi: "mesajdaki iki sayıya", sayiListesi: "mesajdaki bütün sayılara" };
+const SABLON_NORON = `// Senin nöronun. a.metin: mesaj (küçük harf), a.kelimeler, a.kokler, a.sayilar, a.soru
+Z.noron({
+  ad: "k-ornek", tur: "cevap", aciklama: "kahve lafı geçince cevap verir",
+  calis(a) {
+    if (!a.metin.includes("kahve")) return null;
+    return { cevap: "Ben de bir kahve isterdim ☕", guven: 0.9 };
+  }
+});
+`;
+const SABLON_ARAC = `// Senin aracın: nöronlar (ve zihin) bunu kullanabilir
+Z.arac("k-ornek", function (x) {
+  return typeof x === "string" ? x + "!" : undefined;
+}, "sonuna ünlem koyar");
+`;
+const slug = s => String(s).toLocaleLowerCase("tr").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+async function ekleCiz(k) {
+  if (!aracListe) { const b = await C.bilgi(); aracListe = b ? b.araclar : []; }
+  k.insertAdjacentHTML("beforeend", `<div class="not" style="margin-top:10px">Eklediğin özellik önce denenir: zihnin çözdüğü hiçbir sınav sorusunu bozmuyorsa ve örneğin doğruysa eklenir. Dosya zihnin içinde <b>k-</b> ile başlar; zihin onu silmez.</div>
+    <div class="secimler" id="ekKip" style="margin-top:10px"><button data-k="kalip">Kalıpla (kodsuz)</button><button data-k="kod">Kodla</button></div>
+    <div class="kart form" id="ekForm" style="margin-top:10px"></div>
+    <h2>Eklediklerin</h2><div id="ekListe"></div>`);
+  for (const b of $("ekKip").children) b.classList.toggle("secili", b.dataset.k === ekKip);
+  $("ekKip").onclick = e => { const b = e.target.closest("button"); if (!b) return; ekKip = b.dataset.k; zihinCiz(); };
+  const f = $("ekForm");
+  if (ekKip === "kalip") {
+    f.innerHTML = `<label>Adı</label><input id="ekAd" placeholder="ör. kahve">
+      <label>Mesajda şu sözler geçince (virgülle)</label><input id="ekTetik" placeholder="ör. kahve, içelim">
+      <label>Ne yapsın?</label><select id="ekNe"><option value="cevap">Şu cevabı versin</option><option value="arac">Bir araç uygulasın</option></select>
+      <div id="ekNeAlan"></div>
+      <label>Örnek mesaj (önerilir)</label><input id="ekOrnek" placeholder="ör. kahve içelim mi">
+      <label>Bu örneğe beklediğin cevap (boş bırakabilirsin)</label><input id="ekBeklenen">
+      <div class="dugmeler"><button class="dugme" id="ekDene">Dene</button><button class="dugme ana" id="ekEkle" disabled>Ekle</button></div><div id="ekSonuc"></div>`;
+    const neCiz = () => {
+      $("ekNeAlan").innerHTML = $("ekNe").value === "cevap"
+        ? `<label>Cevap ({ad} yazarsan adınla değişir)</label><textarea id="ekCevap" placeholder="ör. Ben de bir kahve isterdim {ad} ☕"></textarea>`
+        : `<label>Hangi araç</label><input id="ekAracAra" placeholder="ara: hece, çoğul, ters…"><select id="ekArac">${aracListe.map(a => `<option value="${esc(a.ad)}">${esc(a.ad)} — ${esc(a.aciklama)}</option>`).join("")}</select>
+           <label>Neye uygulasın</label><select id="ekArg">${Object.entries(ARGUMAN_AD).map(([a, b]) => `<option value="${a}">${b}</option>`).join("")}</select>
+           <label>Cevabın başına / sonuna eklenecek söz (isteğe bağlı)</label><div style="display:flex;gap:6px"><input id="ekOn" placeholder="başına"><input id="ekSon" placeholder="sonuna"></div>`;
+      const ara = $("ekAracAra"); if (ara) ara.oninput = () => { const q = ara.value.toLocaleLowerCase("tr"); for (const o of $("ekArac").options) o.hidden = q && !o.textContent.toLocaleLowerCase("tr").includes(q); const ilk = Array.from($("ekArac").options).find(o => !o.hidden); if (ilk) $("ekArac").value = ilk.value; };
+    };
+    $("ekNe").onchange = neCiz; neCiz();
+  } else {
+    f.innerHTML = `<label>Tür</label><select id="ekTur"><option value="noron">Nöron (mesaja cevap verir)</option><option value="arac">Araç (nöronların kullandığı fonksiyon)</option></select>
+      <label>Adı</label><input id="ekAd" placeholder="ör. kahve">
+      <label>Kod</label><textarea class="kod" id="ekKod" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <label>Örnek mesaj (önerilir)</label><input id="ekOrnek">
+      <label>Bu örneğe beklediğin cevap</label><input id="ekBeklenen">
+      <div class="dugmeler"><button class="dugme" id="ekDene">Dene</button><button class="dugme ana" id="ekEkle" disabled>Ekle</button></div><div id="ekSonuc"></div>`;
+    $("ekKod").value = SABLON_NORON;
+    $("ekTur").onchange = () => { $("ekKod").value = $("ekTur").value === "arac" ? SABLON_ARAC : SABLON_NORON; };
+  }
+  const topla = () => {
+    const ad = slug($("ekAd").value); if (!ad) throw new Error("Bir ad yaz.");
+    const ornekler = $("ekOrnek").value.trim() ? [{ mesaj: $("ekOrnek").value.trim(), beklenen: $("ekBeklenen").value.trim() }] : [];
+    let yol, kod;
+    if (ekKip === "kalip") {
+      const tetik = $("ekTetik").value.split(",").map(x => x.trim().toLocaleLowerCase("tr")).filter(Boolean);
+      if (!tetik.length) throw new Error("En az bir tetik sözü yaz.");
+      yol = "noronlar/cevap/k-" + ad + ".js";
+      if ($("ekNe").value === "cevap") {
+        const cevap = $("ekCevap").value.trim(); if (!cevap) throw new Error("Cevabı yaz.");
+        kod = `// Doktor Bey ekledi (kalıp): "${tetik.join(", ")}" geçince cevap verir\nZ.noron({\n  ad: ${JSON.stringify("k-" + ad)}, tur: "cevap", kullanici: true, tetik: ${JSON.stringify(tetik)},\n  aciklama: ${JSON.stringify("\"" + tetik.join(" ") + "\" denince cevap verir")},\n  calis(a) {\n    if (Z.sablon.tetikOrani(a, this.tetik) < 1) return null;\n    return { cevap: ${JSON.stringify(cevap)}.split("{ad}").join(Z.H.kisi.ad || ""), guven: 0.9 };\n  }\n});\n`;
+      } else {
+        const arac = $("ekArac").value, arg = $("ekArg").value;
+        const n = { ad: "k-" + ad, tur: "cevap", kullanici: true, yapi: "donusum", tetik, arguman: arg, arac: [arac], onEk: $("ekOn").value, sonEk: $("ekSon").value, guven: 0.9,
+          aciklama: "\"" + tetik.join(" ") + "\" denince " + ARGUMAN_AD[arg] + ": " + ((aracListe.find(x => x.ad === arac) || {}).aciklama || arac) };
+        kod = "// Doktor Bey ekledi (kalıp)\nZ.noron(" + JSON.stringify(n, null, 1) + ");\n";
+      }
+    } else {
+      kod = $("ekKod").value;
+      yol = ($("ekTur").value === "arac" ? "araclar/k-" : "noronlar/cevap/k-") + ad + ".js";
+    }
+    return { degisiklik: { [yol]: kod }, ornekler, ad: "k-" + ad };
+  };
+  const sonucYaz = r => {
+    const l = [];
+    if (r.hatalar && r.hatalar.length) l.push(`<div class="mesaj kotu">Kod çalışmadı: ${esc(r.hatalar.join("; "))}</div>`);
+    for (const x of r.ornekler || []) l.push(`<div class="sonuc-satir">${x.gecti ? "✅" : "❌"} "${esc(x.mesaj)}" → <b>${esc(x.cevap)}</b> <span class="not">(${esc(x.noron || "anlamadı")}${x.beklenen ? ", beklenen: " + esc(x.beklenen) : ""})</span></div>`);
+    if (r.bozulan && r.bozulan.length) l.push(`<div class="mesaj kotu">Şu sınav sorularını bozuyor: ${r.bozulan.map(x => "\"" + esc(x) + "\"").join(", ")}</div>`);
+    if (r.ok) l.push(`<div class="mesaj iyi">Sorun yok${r.gecen !== undefined ? " · sınav " + r.gecen + "/" + r.toplam : ""}. Ekleyebilirsin.</div>`);
+    else if (!r.hatalar.length) l.push(`<div class="not">İstersen yine de ekleyebilirsin (bozduğu sorular sınavda kalır, zihin onları yeniden çözmeye çalışır).</div>`);
+    $("ekSonuc").innerHTML = l.join("");
+  };
+  $("ekDene").onclick = async () => {
+    let t; try { t = topla(); } catch (e) { $("ekSonuc").innerHTML = `<div class="mesaj kotu">${esc(e.message)}</div>`; return; }
+    $("ekSonuc").innerHTML = '<div class="not">Deneniyor…</div>';
+    const r = await C.ozellikDene(t.degisiklik, t.ornekler); sonucYaz(r);
+    $("ekEkle").disabled = !!(r.hatalar && r.hatalar.length); $("ekEkle").dataset.zorla = r.ok ? "" : "1";
+    $("ekEkle").textContent = r.ok ? "Ekle" : "Yine de ekle";
+  };
+  $("ekEkle").onclick = async () => {
+    let t; try { t = topla(); } catch (e) { return; }
+    $("ekEkle").disabled = true;
+    const r = await C.ozellikEkle(t.degisiklik, t.ornekler, $("ekEkle").dataset.zorla === "1", t.ad);
+    if (r.eklendi) { $("ekSonuc").innerHTML = `<div class="mesaj iyi">Eklendi: ${esc(t.ad)}. Sohbette deneyebilirsin.</div>`; aracListe = null; setTimeout(zihinCiz, 1500); }
+    else sonucYaz(r);
+  };
+  const L = $("ekListe"), ek = C.eklediklerin();
+  if (!ek.length) L.innerHTML = '<div class="not">Henüz bir şey eklemedin.</div>';
+  for (const x of ek) {
+    const d = document.createElement("div"); d.className = "kart";
+    d.innerHTML = `<b style="font-family:ui-monospace,monospace">${esc(x.yol)}</b><div class="dugmeler"><button class="dugme kucuk gor">Gör</button><button class="dugme kucuk duzenle">Koda dök</button><button class="dugme kucuk uyari sil">Sil</button></div>`;
+    d.querySelector(".gor").onclick = () => dosyaGoster(x.yol);
+    d.querySelector(".duzenle").onclick = () => { ekKip = "kod"; zihinCiz().then(() => { $("ekTur").value = x.yol.startsWith("araclar/") ? "arac" : "noron"; $("ekAd").value = x.yol.replace(/^.*\/k-|\.js$/g, ""); $("ekKod").value = x.kod; $("ekKod").scrollIntoView({ block: "center" }); }); };
+    const sil = d.querySelector(".sil");
+    sil.onclick = async () => {
+      if (sil.dataset.emin !== "1") { sil.dataset.emin = "1"; sil.textContent = "Emin misin? Tekrar dokun"; return; }
+      sil.disabled = true; await C.ozellikEkle({ [x.yol]: null }, [], true, x.yol.replace(/^.*\//, "")); zihinCiz();
+    };
+    L.appendChild(d);
   }
 }
 function dosyaGoster(yol) {

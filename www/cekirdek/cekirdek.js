@@ -2,7 +2,7 @@
 // Görevleri: zihni dosyalarından başlatmak, işçiyle konuşmak, kendini geliştirmesini sürdürmek,
 // her değişikliği kaydetmek (gelişim günlüğü), sürüm tutmak, bozulursa geri dönmek (güvenli açılış) ve yedek almak.
 (function (kok) {
-  const TOHUM_SURUM = 1;
+  const TOHUM_SURUM = 3;
   const Z_ON = "zihin/", GUNLUK = "cekirdek/gunluk.json", IST = "cekirdek/istatistik.json", SURUMLER = "cekirdek/surumler.json", ACILIS = "cekirdek/acilis.json", AYAR = "cekirdek/ayarlar.json";
   const json = (y, varsayilan) => { try { const s = Depo.oku(y); return s ? JSON.parse(s) : varsayilan; } catch (e) { return varsayilan; } };
   const bekle = ms => new Promise(r => setTimeout(r, ms));
@@ -38,11 +38,28 @@
   const zihinDosyalari = () => { const o = Depo.hepsi(Z_ON, true); for (const y in o) if (y.startsWith("sohbet/")) delete o[y]; return o; };
   async function zihinYukle() {
     isciAc();
-    const r = await iste("yukle", { dosyalar: zihinDosyalari(), istatistik: json(IST, {}).glia || {} }, 20000);
+    const r = await iste("yukle", { dosyalar: zihinDosyalari(), istatistik: json(IST, {}).glia || {} }, 60000);
     if (!r.ok) throw new Error(r.hata);
     durumGuncelle(r.cevap);
     return r.cevap;
   }
+  // KURTARMA: zihin yeniden kurulamazsa sırayla son sağlam sürümlere, en son başlangıç koduna döner (hafıza korunur)
+  let kurtariliyor = null;
+  function zihinKurtar(neden) {
+    if (kurtariliyor) return kurtariliyor;
+    kurtariliyor = (async () => {
+      try { await zihinYukle(); await saglikDenetle(); return true; }
+      catch (e) { gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: "Zihin yeniden kurulamadı", ayrinti: neden + " → " + e.message }); }
+      const l = json(SURUMLER, []);
+      for (let i = l.length - 1; i >= 0; i--) { try { await surumeDon(l[i].no, "Kurtarma: " + neden); await saglikDenetle(); return true; } catch (x) {} }
+      for (const yol of Depo.yollar(Z_ON)) if (/\.js$/.test(yol)) await Depo.sil(yol);
+      for (const yol in kok.TOHUM) if (/\.js$/.test(yol)) await Depo.yaz(Z_ON + yol, kok.TOHUM[yol]);
+      gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: "Başlangıç koduna dönüldü (hafıza korundu)", ayrinti: neden });
+      try { await zihinYukle(); return true; } catch (e) { return false; }
+    })().finally(() => { kurtariliyor = null; });
+    return kurtariliyor;
+  }
+  const zihinYok = r => !r.ok && /yüklenmedi|of null|of undefined|is not a function/.test(r.hata || "");
   function durumGuncelle(c) {
     if (!c) return;
     if (c.sinav) C.durum.sinav = { gecen: c.sinav.gecen, toplam: c.sinav.toplam };
@@ -92,9 +109,24 @@
     }
     return eklenen;
   }
+  // Uygulama güncellemesinde sistem dosyalarını yenile; zihnin kendi bulduğu /*ayar*/ değerlerini yeni dosyaya taşı
+  async function sistemYukselt() {
+    let n = 0;
+    for (const y in kok.TOHUM) {
+      if (!/^sistem\/.*\.js$/.test(y)) continue;
+      const eski = Depo.oku(Z_ON + y); let yeni = kok.TOHUM[y];
+      if (!eski || eski === yeni) continue;
+      const re = /const\s+([A-Z_0-9]+)\s*=\s*\/\*ayar\*\/(true|false|-?\d+(?:\.\d+)?)/g, deg = {}; let m;
+      while ((m = re.exec(eski))) deg[m[1]] = m[2];
+      yeni = yeni.replace(/(const\s+([A-Z_0-9]+)\s*=\s*)\/\*ayar\*\/(true|false|-?\d+(?:\.\d+)?)/g, (t, on, ad, v) => on + "/*ayar*/" + (ad in deg ? deg[ad] : v));
+      await Depo.yaz(Z_ON + y, yeni); n++;
+    }
+    return n;
+  }
   async function baslat() {
     await Depo.ac();
     C.ayar = Object.assign(C.ayar, json(AYAR, {}));
+    { const g = json(GUNLUK, []), t = g.filter(x => !/^Bir deneme takıldı/.test(x.baslik)); if (t.length !== g.length) Depo.yaz(GUNLUK, JSON.stringify(t)); }
     let ilk = false;
     if (!Depo.var(Z_ON + "sistem/beyin.js")) {
       // Yeni kurulum: Belgeler'de önceki zihnin yedeği varsa onunla başla
@@ -104,8 +136,9 @@
       if (!yuklendi) { await tohumla(false); ilk = true; }
       Depo.yaz("cekirdek/tohum-surum.json", String(TOHUM_SURUM));
     } else if (Depo.oku("cekirdek/tohum-surum.json") !== String(TOHUM_SURUM)) {
-      const n = await tohumla(true); Depo.yaz("cekirdek/tohum-surum.json", String(TOHUM_SURUM));
-      if (n) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Uygulama güncellendi: " + n + " yeni başlangıç dosyası eklendi" });
+      surumAl("Uygulama güncellemesinden önce");
+      const n = await tohumla(true), y = await sistemYukselt(); Depo.yaz("cekirdek/tohum-surum.json", String(TOHUM_SURUM));
+      if (n || y) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Uygulama güncellendi", ayrinti: (n ? n + " yeni başlangıç dosyası eklendi. " : "") + (y ? y + " sistem dosyası yenilendi (zihnin kendi ayarları korundu)." : "") });
     }
     const acilis = json(ACILIS, {});
     if (acilis.deniyor && acilis.sonSaglam) {
@@ -128,7 +161,9 @@
       }
     }
     const l = json(SURUMLER, []);
-    const sonSaglam = l.length ? l[l.length - 1].no : surumAl(ilk ? "Doğum" : "İlk sağlam hal");
+    // Sağlam açılış: kod son sürümden farklıysa bu sağlam hali de sakla (bozulursa buraya dönülür)
+    const farkli = !l.length || JSON.stringify(l[l.length - 1].dosyalar) !== JSON.stringify(kodDosyalari());
+    const sonSaglam = farkli ? surumAl(ilk ? "Doğum" : l.length ? "Sağlam açılış" : "İlk sağlam hal") : l[l.length - 1].no;
     await Depo.yaz(ACILIS, JSON.stringify({ deniyor: false, sonSaglam: l.length ? sonSaglam : sonSaglam, tarih: new Date().toISOString() }));
     if (ilk) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Zihin doğdu", ayrinti: C.durum.noronSayisi + " nöron, " + C.durum.aracSayisi + " araç, sınav " + C.durum.sinav.gecen + "/" + C.durum.sinav.toplam });
     const ist = json(IST, {}); C.durum.evrimAdim = ist.adim || 0; C.durum.kabul = ist.kabul || 0;
@@ -161,10 +196,13 @@
     mesgul++;
     try {
       const zaman = new Date().toISOString();
-      const r = await iste("cevapla", { mesaj, zaman }, 6000);
+      let r = await iste("cevapla", { mesaj, zaman }, 8000);
       if (!r.ok) {
-        if (r.zamanAsimi) { gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: "Cevap verirken takıldı; zihin yeniden kuruldu" }); await zihinYukle(); }
-        return { cevap: "Bir sorun oldu, düşünemedim (" + r.hata + "). Tekrar dener misin?", hata: true };
+        if (r.zamanAsimi || zihinYok(r)) {
+          gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: r.zamanAsimi ? "Cevap verirken takıldı" : "Zihin çalışmıyordu", ayrinti: r.hata + " — zihin yeniden kuruluyor." });
+          if (await zihinKurtar(r.hata)) { const r2 = await iste("cevapla", { mesaj, zaman }, 8000); if (r2.ok) r = r2; }
+        }
+        if (!r.ok) return { cevap: "Bir sorun oldu, düşünemedim (" + r.hata + "). Tekrar dener misin?", hata: true };
       }
       await yazilariUygula(r.cevap.yazilar);
       const s = r.cevap.sonuc;
@@ -177,7 +215,8 @@
   async function geriBildir(g) {
     mesgul++;
     try {
-      const r = await iste("geri", { g }, 6000);
+      let r = await iste("geri", { g }, 8000);
+      if (!r.ok && (r.zamanAsimi || zihinYok(r)) && await zihinKurtar(r.hata)) r = await iste("geri", { g }, 8000);
       if (!r.ok) return { cevap: "Geri bildirimi kaydedemedim: " + r.hata };
       await yazilariUygula(r.cevap.yazilar);
       // sohbet kaydında işaretle
@@ -193,17 +232,24 @@
 
   // ---------- Kendi kendine gelişme ----------
   const HIZ = { yavas: { butce: 250, ara: 2500 }, normal: { butce: 350, ara: 700 }, hizli: { butce: 600, ara: 120 } };
-  let evrimSayaci = 0;
+  let beklemede = false;
   async function evrimDongusu() {
     for (;;) {
       const h = HIZ[C.ayar.hiz] || HIZ.normal;
-      await bekle(h.ara);
+      await bekle(beklemede ? 5000 : h.ara);
       if (!C.ayar.evrim || mesgul || (typeof document !== "undefined" && document.hidden)) { C.durum.calisiyor = false; continue; }
       C.durum.calisiyor = true;
       let r;
-      try { r = await iste("evrim", { butce: h.butce }, 12000); } catch (e) { continue; }
+      try { r = await iste("evrim", { butce: h.butce }, 25000); } catch (e) { continue; }
       if (!r.ok) {
-        if (r.zamanAsimi) { gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: "Bir deneme takıldı (sonsuz döngü?)", ayrinti: "İşçi kapatıldı, zihin dosyalarından yeniden kuruldu. Deneme zihne eklenmedi." }); await zihinYukle().catch(() => {}); }
+        if (r.zamanAsimi) {
+          // Takılan deneme zihne eklenmez, günlüğe de yazılmaz; yalnızca sayılır
+          const ist = json(IST, {}); ist.takilan = (ist.takilan || 0) + 1; Depo.yaz(IST, JSON.stringify(ist));
+          C.durum.son = "Bir deneme takıldı ve atıldı"; yay("durum", C.durum);
+          await zihinKurtar("deneme takıldı");
+        }
+        else if (zihinYok(r)) await zihinKurtar(r.hata);
+        await bekle(1000);
         continue;
       }
       await evrimSonucu(r.cevap);
@@ -211,6 +257,8 @@
   }
   async function evrimSonucu(c) {
     const s = c.sonuc, ist = json(IST, {});
+    beklemede = !!s.bekle;
+    if (s.bekle) { C.durum.son = s.baslik; await yazilariUygula(c.yazilar); yay("durum", C.durum); return; }
     ist.adim = (ist.adim || 0) + 1; ist.glia = c.istatistik;
     C.durum.evrimAdim = ist.adim; C.durum.son = s.baslik ? (s.kabul ? "✓ " : "✗ ") + s.baslik + (s.kabul ? "" : s.sebep ? " — " + s.sebep : "") : C.durum.son;
     // hafıza yazıları (sayaçlar) her durumda
@@ -280,9 +328,33 @@
     for (const y of Depo.yollar("")) await Depo.sil(y);
     await Depo.bekle();
   }
+  // ---------- Senin eklediğin özellikler ----------
+  async function ozellikDene(degisiklik, ornekler) {
+    mesgul++;
+    try { const r = await iste("dene", { degisiklik, ornekler }, 15000); if (!r.ok) { if (r.zamanAsimi) await zihinKurtar("eklenen kod takıldı"); return { ok: false, hatalar: [r.zamanAsimi ? "Kod çok uzun sürdü ya da sonsuz döngüye girdi." : r.hata], bozulan: [], ornekler: [] }; } return r.cevap; }
+    finally { mesgul--; }
+  }
+  async function ozellikEkle(degisiklik, ornekler, zorla, aciklama) {
+    mesgul++;
+    try {
+      const once = surumAl("Sen değiştirmeden önce: " + (aciklama || Object.keys(degisiklik).join(", ")));
+      const r = await iste("ekle", { degisiklik, ornekler, zorla }, 15000);
+      if (!r.ok) { if (r.zamanAsimi) await zihinKurtar("eklenen kod takıldı"); return { ok: false, hatalar: [r.zamanAsimi ? "Kod çok uzun sürdü ya da sonsuz döngüye girdi." : r.hata], bozulan: [], ornekler: [] }; }
+      const s = r.cevap.sonuc;
+      if (!s.eklendi) return s;
+      await yazilariUygula(r.cevap.yazilar);
+      try { await saglikDenetle(); } catch (e) { await surumeDon(once, "Eklediğin değişiklik zihni bozdu: " + e.message); return { ok: false, hatalar: ["Zihin bozuldu, geri alındı: " + e.message], bozulan: [], ornekler: [] }; }
+      const silme = Object.values(degisiklik).every(v => v === null);
+      gunlukEkle({ tur: "senin", duzey: "senin", baslik: (silme ? "Sildin: " : "Ekledin: ") + (aciklama || Object.keys(degisiklik).join(", ")), ayrinti: s.ornekler && s.ornekler.length ? s.ornekler.map(x => "\"" + x.mesaj + "\" → \"" + x.cevap + "\"").join(" · ") : "", dosyalar: Object.keys(degisiklik) });
+      durumGuncelle({ sinav: s.sinav, noronSayisi: s.noronSayisi, aracSayisi: s.aracSayisi });
+      return s;
+    } finally { mesgul--; }
+  }
+  const eklediklerin = () => Depo.yollar(Z_ON).filter(y => /\/k-[a-z0-9\-]+\.js$/.test(y)).map(y => ({ yol: y.slice(Z_ON.length), kod: Depo.oku(y) }));
   function ayarKaydet() { Depo.yaz(AYAR, JSON.stringify(C.ayar)); }
 
   Object.assign(C, {
+    _isciYenile: () => isciAc(), ozellikDene, ozellikEkle, eklediklerin,
     baslat, cevapla, geriBildir, sohbetGecmisi, yedekAl, yedektenYukle, sifirla, surumeDon, ayarKaydet,
     bilgi: async () => { const r = await iste("bilgi", {}, 8000); return r.ok ? r.cevap : null; },
     gunluk: () => json(GUNLUK, []), istatistik: () => json(IST, {}), surumler: () => json(SURUMLER, []).map(s => ({ no: s.no, t: s.t, neden: s.neden, sinav: s.sinav, dosyaSayisi: Object.keys(s.dosyalar).length })),
