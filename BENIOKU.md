@@ -20,7 +20,7 @@ Zihin dosyaları ilk açılışta `tohum/` klasöründeki başlangıç halinden 
 - `sistem/beyin.js`: algı nöronlarını çalıştırır, cevap nöronlarını yarıştırır, en emin olanı konuşturur, geri bildirimden öğrenir.
 - `sistem/glia.js`: **kendini geliştiren destek hücreleri**. Her adımda bir değişiklik önerir.
 - `noronlar/algi/`: mesajı algılayan nöronlar. Kelimeleri, kökleri, sayıları, soru olup olmadığını, duyguyu bulur ve seni tanır.
-- `noronlar/cevap/`: cevap nöronları. Başlangıçta 14 tane var: selam, veda, hal hatır, teşekkür, hesap, ad, "X nedir" sor-öğren, not al, sevdiklerin, saat/tarih, kendini anlatma, seni tanıma, halini fark etme, benzetme. Zihnin kendi yazdıkları da buraya `e1.js, e2.js…` diye eklenir.
+- `noronlar/cevap/`: cevap nöronları. Başlangıçta 14 tane var: selam, veda, hal hatır, teşekkür, hesap, ad, "X nedir" sor-öğren,not al, sevdiklerin, saat/tarih, kendini anlatma, seni tanıma, halini fark etme, benzetme. Zihnin kendi yazdıkları da buraya `e1.js, e2.js…` diye eklenir.
 - `araclar/`: nöronların kullandığı 132 küçük fonksiyon. 114'ü kodlama bilgisi, 18'i Türkçe aracı (hecele, çoğul yap, sayıyı yazıyla yaz…). Zihnin keşfettikleri `kesif*.js` olarak eklenir.
 - `hafiza/`: öğrettiğin cevaplar, kavramlar, notlar, nöronların itibarı
 - `kisi/kullanici.json`: seni nasıl tanıdığı (**Sen** sekmesi)
