@@ -134,7 +134,14 @@ svg.cizgi { width:100%; height:60px; display:block; }
     <h2>Gelişim günlüğü</h2>
     <div id="gunluk"></div>
     <h2>Sınav: neyi öğrenmeye çalışıyor</h2>
-    <div class="not">Sınav soruları senin 👍 / 👎 / ✎ geri bildirimlerinden ve başlangıç sorularından oluşur. Zihin kendini ancak hiçbir soruyu bozmadan en az bir soruyu daha çözerek değiştirebilir.</div>
+    <div class="not">Sınav soruları senin 👍 / 👎 / ✎ geri bildirimlerinden, ödevlerinden ve başlangıç sorularından oluşur. Zihin kendini ancak hiçbir soruyu bozmadan en az bir soruyu daha çözerek değiştirebilir.</div>
+    <div class="kart" style="margin-top:8px">
+      <b>📝 Ödev ver</b>
+      <div class="not">Her satıra bir soru: <b>mesaj → cevap</b> (ya da <b>mesaj =&gt; cevap</b>). Çözemediği ödevler için zihin kendi nöronunu ve aracını yazmaya çalışır. Aynı türden 2–3 örnek verirsen ezber yerine kuralı bulur.<br>Örnek:<br>kalem kelimesini ters yaz → melak<br>kitap kelimesini ters yaz → patik</div>
+      <textarea id="odevMetin" rows="5" placeholder="kalem kelimesini ters yaz → melak" style="width:100%;margin-top:6px"></textarea>
+      <div class="dugmeler"><button class="dugme" id="odevVer">Ödevleri ver</button></div>
+      <div id="odevSonuc"></div>
+    </div>
     <div id="sorular" class="kart" style="margin-top:8px"></div>
   </section>
   <section class="bolum" id="b-zihin">
@@ -357,11 +364,44 @@ async function gelisimCiz() {
   const l = b.sinav.sorular.slice().sort((x, y) => (x.gecti - y.gecti));
   for (const q of l) {
     const d = document.createElement("div"); d.className = "soru-satir";
-    d.innerHTML = `<span class="d">${q.gecti ? "✅" : "⏳"}</span><div><div>${esc(q.mesaj)} ${q.beklenen ? "→ <b>" + esc(q.beklenen) + "</b>" : ""}${q.yasak ? " <span class='not'>(“" + esc(q.yasak) + "” demeyecek)</span>" : ""}</div><div class="k">${esc(q.kaynak)}</div></div>`;
+    d.innerHTML = `<span class="d">${q.gecti ? "✅" : "⏳"}</span><div style="flex:1"><div>${esc(q.mesaj)} ${q.beklenen ? "→ <b>" + esc(q.beklenen) + "</b>" : ""}${q.yasak ? " <span class='not'>(“" + esc(q.yasak) + "” demeyecek)</span>" : ""}</div><div class="k">${esc(q.kaynak)}</div></div>${q.kaynak !== "temel" ? '<button class="dugme kucuk sil" title="Sınavdan çıkar">✕</button>' : ""}`;
+    const sil = d.querySelector(".sil");
+    if (sil) sil.onclick = async () => { if (sil.dataset.emin !== "1") { sil.dataset.emin = "1"; sil.textContent = "Çıkar?"; return; } await C.soruSil(q.id); gelisimCiz(); };
     k.appendChild(d);
   }
   $("gKendi").textContent = b.noronlar.filter(n => n.evrim).length;
 }
+
+// ---------- Ödev ver ----------
+function odevSatirlari(metin) {
+  const l = [], hatali = [];
+  for (const satir of String(metin).split(/\n/)) {
+    const t = satir.trim(); if (!t) continue;
+    let i = t.lastIndexOf("→"), n = 1;
+    if (i < 0) { i = t.lastIndexOf("=>"); n = 2; }
+    if (i < 0) { i = t.lastIndexOf(" = "); n = 3; }
+    if (i <= 0) { hatali.push(t); continue; }
+    const mesaj = t.slice(0, i).trim(), cevap = t.slice(i + n).trim();
+    if (mesaj && cevap) l.push({ mesaj, cevap }); else hatali.push(t);
+  }
+  return { l, hatali };
+}
+$("odevVer").onclick = async () => {
+  const { l, hatali } = odevSatirlari($("odevMetin").value), k = $("odevSonuc");
+  if (!l.length) { k.innerHTML = `<div class="mesaj kotu">Satırları <b>mesaj → cevap</b> biçiminde yaz.</div>`; return; }
+  $("odevVer").disabled = true; k.innerHTML = `<div class="not">Ödevler sınava ekleniyor…</div>`;
+  try {
+    const r = await C.odevEkle(l);
+    if (r.hata) { k.innerHTML = `<div class="mesaj kotu">${esc(r.hata)}</div>`; return; }
+    const p = [];
+    if (r.eklenen.length) p.push(`<div class="mesaj iyi">${r.eklenen.length} ödev eklendi; henüz çözemiyor, üzerinde çalışacak.</div>`);
+    if (r.cozuyor.length) p.push(`<div class="mesaj">${r.cozuyor.length} tanesini zaten çözüyor; sınavda kalır, ileride bozulmasın diye korur.</div>`);
+    if (r.zaten.length) p.push(`<div class="not">${r.zaten.length} tanesi zaten sınavda vardı.</div>`);
+    if (hatali.length || r.hatali.length) p.push(`<div class="mesaj kotu">Anlaşılmayan satır: ${hatali.concat(r.hatali).map(x => "“" + esc(x) + "”").join(", ")}</div>`);
+    k.innerHTML = p.join(""); $("odevMetin").value = hatali.join("\n");
+    gelisimCiz();
+  } finally { $("odevVer").disabled = false; }
+};
 
 // ---------- Zihin (dosyalar, nöronlar, sürümler) ----------
 let zSecim = "dosyalar";

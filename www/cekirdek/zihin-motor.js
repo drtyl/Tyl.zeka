@@ -160,7 +160,7 @@
       const t = tabanSinav();
       const kalan = sorular.filter(q => !t.gecen.has(q.id));
       const o = {
-        kalanSorular: kalan, dosyalar: kodlar(), rnd, bitis, adim, istatistik: ist,
+        kalanSorular: kalan, cozulenSorular: sorular.filter(q => t.gecen.has(q.id)), dosyalar: kodlar(), rnd, bitis, adim, istatistik: ist,
         sayac() { let n; do { n = (H.durum.evrimSayac = (H.durum.evrimSayac || 0) + 1); } while (D["noronlar/cevap/e" + n + ".js"] || D["araclar/kesif" + n + ".js"]); return n; }
       };
       Z.H = H;
@@ -170,6 +170,29 @@
       const s = (p && p.bekle) ? { deneme: 0, kabul: 0 } : (ist[yontem] = ist[yontem] || { deneme: 0, kabul: 0 });
       s.deneme++;
       const yazHafiza = hafizaYazilari();
+      // ÖDEV: zihin kendine alıştırma sorusu ekleyebilir. Yalnızca ŞU AN ÇÖZEMEDİĞİ sorular kabul edilir
+      // (kolay soru ekleyip sınavı şişiremez); en çok 30 açık ödev; ödevler senin sorularını asla silmez.
+      if (p && Array.isArray(p.odevler) && p.odevler.length) {
+        const acik = sorular.filter(q => q.kaynak === "ödev" && !t.gecen.has(q.id)).length;
+        const eklenen = [];
+        for (const od of p.odevler.slice(0, 5)) {
+          if (acik + eklenen.length >= 30) break;
+          if (!od || !Array.isArray(od.adimlar) || od.adimlar.length !== 1 || typeof od.adimlar[0][0] !== "string" || typeof od.adimlar[0][1] !== "string" || !od.adimlar[0][1].trim()) continue;
+          if (sorular.some(q => norm(q.adimlar[0][0]) === norm(od.adimlar[0][0]))) continue;
+          let gecer = false; try { gecer = soruSina(Z, H, { id: "x", adimlar: od.adimlar }, durumNesnesi()); } catch (e) {}
+          if (gecer) continue;
+          eklenen.push({ id: yeniId("o"), kaynak: "ödev", kaynakAciklama: String(od.kaynak || "").slice(0, 80), adimlar: [[od.adimlar[0][0].slice(0, 200), od.adimlar[0][1].slice(0, 300)]] });
+        }
+        Z.H = H;
+        if (!eklenen.length) return { sonuc: { kabul: false, yontem, baslik: "Kendine ödev arıyor" }, yazilar: yazHafiza, istatistik: ist };
+        sorular.push(...eklenen);
+        // çözülmüş eski ödevler çok birikirse en eskileri çıkar
+        let odev = sorular.filter(q => q.kaynak === "ödev");
+        while (odev.length > 80) { const q = odev.find(x => t.gecen.has(x.id)) || odev[0]; sorular.splice(sorular.indexOf(q), 1); odev = sorular.filter(x => x.kaynak === "ödev"); }
+        const y = Object.assign({}, yazHafiza); y[SINAV] = sinavKaydet();
+        s.kabul++;
+        return { sonuc: { kabul: true, yontem, tur: "odev", duzey: "öğrenme", baslik: "Kendine " + eklenen.length + " ödev verdi", ayrinti: eklenen.map(q => "\"" + q.adimlar[0][0] + "\" → \"" + q.adimlar[0][1] + "\"").join(" · "), puanOnce: t.gecen.size, puanSonra: t.gecen.size, toplam: sorular.length, dosyalar: [] }, yazilar: y, istatistik: ist };
+      }
       if (!p || p.bos || !p.dosyalar) return { sonuc: { kabul: false, yontem, bekle: !!(p && p.bekle), baslik: (p && p.baslik) || "" }, yazilar: yazHafiza, istatistik: ist };
       // Koruma: yalnızca zihnin kod dosyaları değişebilir; sınav, hafıza ve çekirdek değişemez
       for (const y in p.dosyalar) {
@@ -204,6 +227,32 @@
       const r = Z.okuma.oku(baslik, metin);
       surum++;
       return { sonuc: r, yazilar: hafizaYazilari() };
+    }
+    // ---------- SENİN ÖDEVLERİN: Sınav'a doğrudan soru ekleme / silme ----------
+    // Senin ödevlerin asla otomatik silinmez; zihin onları çözmek için yeni nöron ve araç yazar.
+    function odevEkle(liste) {
+      hazir(); Z.H = H;
+      const eklenen = [], zaten = [], cozuyor = [], hatali = [];
+      for (const x of (liste || []).slice(0, 100)) {
+        const m = String(x && x.mesaj || "").trim().slice(0, 200), c = String(x && x.cevap || "").trim().slice(0, 300);
+        if (!m || !c) { hatali.push(m || c || "?"); continue; }
+        if (sorular.some(q => q.adimlar.length === 1 && norm(q.adimlar[0][0]) === norm(m) && q.adimlar[0][1] !== null && norm(q.adimlar[0][1]) === norm(c))) { zaten.push(m); continue; }
+        sorular = sorular.filter(q => !(q.adimlar.length === 1 && norm(q.adimlar[0][0]) === norm(m) && (q.kaynak === "beğeni" || q.kaynak === "düzeltme" || q.kaynak === "ödev" || q.kaynak === "senin ödevin")));
+        const q = { id: yeniId("k"), kaynak: "senin ödevin", adimlar: [[m, c]] };
+        let gecer = false; try { gecer = soruSina(Z, H, q, durumNesnesi()); } catch (e) {}
+        Z.H = H;
+        sorular.push(q); (gecer ? cozuyor : eklenen).push(m);
+      }
+      const yazilar = {}; yazilar[SINAV] = sinavKaydet();
+      return { sonuc: { eklenen, zaten, cozuyor, hatali }, yazilar };
+    }
+    function soruSil(id) {
+      hazir();
+      const q = sorular.find(x => x.id === id);
+      if (!q || q.kaynak === "temel") return { sonuc: { ok: false }, yazilar: {} };
+      sorular = sorular.filter(x => x.id !== id);
+      const yazilar = {}; yazilar[SINAV] = sinavKaydet();
+      return { sonuc: { ok: true }, yazilar };
     }
     function metinSil(id) {
       hazir(); H.metinler = (H.metinler || []).filter(m => m.id !== id); surum++;
@@ -258,7 +307,7 @@
         hatalar: Z.hatalar, istatistik: ist
       };
     }
-    return { yukle, cevapla, geri, evrimAdim, saglik, bilgi, dene, ekle, oku, metinSil, harita, get Z() { return Z; }, get H() { return H; }, get sorular() { return sorular; } };
+    return { yukle, cevapla, geri, evrimAdim, saglik, bilgi, dene, ekle, oku, metinSil, harita, odevEkle, soruSil, get Z() { return Z; }, get H() { return H; }, get sorular() { return sorular; } };
   }
   const ZihinMotor = { Motor, zihinKur, hafizaOku, sinavYap, uyuyor, norm, HAFIZA, SINAV };
   if (typeof module !== "undefined" && module.exports) module.exports = ZihinMotor; else kok.ZihinMotor = ZihinMotor;

@@ -13,6 +13,8 @@ onmessage = function (e) {
     else if (d.tur === "bilgi") cevap = motor.bilgi();
     else if (d.tur === "oku") cevap = motor.oku(d.baslik, d.metin);
     else if (d.tur === "metinSil") cevap = motor.metinSil(d.id);
+    else if (d.tur === "odevEkle") cevap = motor.odevEkle(d.liste);
+    else if (d.tur === "soruSil") cevap = motor.soruSil(d.id);
     else if (d.tur === "harita") cevap = motor.harita();
     else if (d.tur === "dene") cevap = motor.dene(d.degisiklik, d.ornekler);
     else if (d.tur === "ekle") cevap = motor.ekle(d.degisiklik, d.ornekler, d.zorla);

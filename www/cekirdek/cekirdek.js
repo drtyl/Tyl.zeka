@@ -2,7 +2,7 @@
 // Görevleri: zihni dosyalarından başlatmak, işçiyle konuşmak, kendini geliştirmesini sürdürmek,
 // her değişikliği kaydetmek (gelişim günlüğü), sürüm tutmak, bozulursa geri dönmek (güvenli açılış) ve yedek almak.
 (function (kok) {
-  const TOHUM_SURUM = 5;
+  const TOHUM_SURUM = 6;
   const Z_ON = "zihin/", GUNLUK = "cekirdek/gunluk.json", IST = "cekirdek/istatistik.json", SURUMLER = "cekirdek/surumler.json", ACILIS = "cekirdek/acilis.json", AYAR = "cekirdek/ayarlar.json";
   const json = (y, varsayilan) => { try { const s = Depo.oku(y); return s ? JSON.parse(s) : varsayilan; } catch (e) { return varsayilan; } };
   const bekle = ms => new Promise(r => setTimeout(r, ms));
@@ -401,6 +401,17 @@
       return s;
     } finally { mesgul--; }
   }
+  // Senin ödevlerin: "mesaj → cevap" satırları sınava eklenir
+  async function odevEkle(liste) {
+    mesgul++;
+    try {
+      const r = await iste("odevEkle", { liste }, 20000); if (!r.ok) return { hata: r.hata || "eklenemedi" };
+      await yazilariUygula(r.cevap.yazilar); const s = r.cevap.sonuc;
+      if (s.eklenen.length || s.cozuyor.length) gunlukEkle({ tur: "ogrenme", duzey: "öğrenme", baslik: "Sana " + (s.eklenen.length + s.cozuyor.length) + " ödev verdin", ayrinti: s.eklenen.length + " tanesini henüz çözemiyor, " + s.cozuyor.length + " tanesini zaten çözüyor" });
+      return s;
+    } finally { mesgul--; }
+  }
+  async function soruSil(id) { const r = await iste("soruSil", { id }, 8000); if (r.ok) await yazilariUygula(r.cevap.yazilar); return r.ok && r.cevap.sonuc.ok; }
   async function metinSil(id) { const r = await iste("metinSil", { id }, 8000); if (r.ok) await yazilariUygula(r.cevap.yazilar); }
   async function harita() { const r = await iste("harita", {}, 10000); return r.ok ? r.cevap : { dugumler: [], baglar: [] }; }
   const metinler = () => json(Z_ON + "hafiza/metinler.json", []);
@@ -432,7 +443,7 @@
 
   Object.assign(C, {
     _isciYenile: () => isciAc(), ozellikDene, ozellikEkle, eklediklerin,
-    hatirlatmalar, hatirlatIptal, dinle, seslendir, sesVar, dinlemeVar, oku, metinSil, harita, metinler,
+    hatirlatmalar, hatirlatIptal, dinle, seslendir, sesVar, dinlemeVar, oku, metinSil, harita, metinler, odevEkle, soruSil,
     baslat, cevapla, geriBildir, sohbetGecmisi, yedekAl, yedektenYukle, sifirla, surumeDon, ayarKaydet,
     bilgi: async () => { const r = await iste("bilgi", {}, 8000); return r.ok ? r.cevap : null; },
     gunluk: () => json(GUNLUK, []), istatistik: () => json(IST, {}), surumler: () => json(SURUMLER, []).map(s => ({ no: s.no, t: s.t, neden: s.neden, sinav: s.sinav, dosyaSayisi: Object.keys(s.dosyalar).length })),

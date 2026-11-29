@@ -104,6 +104,17 @@ Glia rastgele denemez:
 - **Sohbette 🎤:** Telefonun ses tanıması seni dinler ve yazıya çevirir.
 - **Ayarlar → Ses:** cevapları sesli okur (telefonun Türkçe sesiyle).
 
+### Senin ödevlerin (Gelişim → 📝 Ödev ver)
+- Her satıra bir soru yazarsın: `mesaj → cevap` (ya da `mesaj => cevap`). Hepsi tek seferde sınava girer.
+- Çözemediği ödevler için evrim yeni nöron ve araç yazmaya çalışır. Aynı türden 2–3 örnek verirsen ezber yerine kuralı bulur.
+- Zaten çözdüğü ödev de sınavda kalır; ileride yaptığı bir değişiklik o cevabı bozamaz.
+- Senin ödevlerin otomatik silinmez. Sınav listesindeki ✕ ile (iki kez basarak) bir soruyu çıkarabilirsin; başlangıç (temel) soruları çıkarılamaz.
+
+### Kendine ödev
+- Zihin kendine alıştırma sorusu ekleyebilir. Ödevleri araçların açıklamalarındaki örneklerden ve metinlerden üretir; bu yetenek Öncü eklentisiyle gelir.
+- Çekirdek yalnızca zihnin **şu an çözemediği** soruları kabul eder. Böylece kolay soru ekleyip sınavı şişiremez.
+- Aynı anda en çok 30 açık ödev olabilir. Ödevler senin sorularını asla silmez.
+
 ### Korumalar
 
 - **Sürümler:** Yapı ya da sistem değişikliğinden önce ve her 10 kabulde bir kodunun kopyası saklanır. Doğum sürümüyle birlikte son 12 sürüm durur. **Zihin → Sürümler** ekranından istediğine dönebilirsin.

@@ -69,13 +69,15 @@ function genelle(o) {
   const a = Z.beyin.algila(mesaj, { sinav: true });
   const T = aracTurleri(), araclar = Object.keys(Z.araclar);
   const kel = a.ham.split(/\s+/).map(k => k.replace(/[.,!?;:]+$/g, "")).filter(Boolean);
+  // sayı sözleri ("yedi yüz otuz") de sayıdır: tetiğe girmez (yoksa her sayı için ayrı nöron yazılır)
+  const sayiSoz = w => /^-?\d/.test(w) || (/^[a-zçğıöşü]+$/i.test(w) && Z.dil.sayilar(w).length > 0 && !/^(bir|on)$/i.test(w));
   const kokYap = w => Z.dil.kok(Z.dil.kelimeler(w)[0] || w);
   const denemeler = [];
   // a) kelime işlemleri: bir kelime (ya da tırnak içi) işlenir, geri kalan kelimeler tetik olur
-  kel.forEach((w, i) => { if (!/^-?\d/.test(w)) denemeler.push({ tetik: kel.filter((x, j) => j !== i && !/^-?\d/.test(x)).map(kokYap), arguman: i === kel.length - 1 ? "sonKelime" : i === 0 ? "ilkKelime" : "tumu" }); });
+  kel.forEach((w, i) => { if (!sayiSoz(w)) denemeler.push({ tetik: kel.filter((x, j) => j !== i && !sayiSoz(x)).map(kokYap), arguman: i === kel.length - 1 ? "sonKelime" : i === 0 ? "ilkKelime" : "tumu" }); });
   if (/["“'‘]/.test(a.ham)) denemeler.push({ tetik: a.ham.replace(/["“'‘][^"”'’]+["”'’]/, " ").split(/\s+/).filter(Boolean).map(kokYap), arguman: "tirnakIci" });
   // b) sayı işlemleri
-  const sayisiz = kel.filter(x => !/^-?\d/.test(x)).map(kokYap);
+  const sayisiz = kel.filter(x => !sayiSoz(x)).map(kokYap);
   if (a.sayilar.length >= 1) denemeler.push({ tetik: sayisiz, arguman: "ilkSayi" });
   if (a.sayilar.length >= 2) { denemeler.push({ tetik: sayisiz, arguman: "ikiSayi" }); denemeler.push({ tetik: sayisiz, arguman: "sayiListesi" }); }
   o.rnd.karistir(denemeler);
@@ -109,7 +111,9 @@ function genelle(o) {
     const ezber = (u.onEk + u.sonEk).replace(/\s/g, "").length > 0 ? 1 : 0;
     adaylar.push({ d, zincir, u, uy, digerleri, puan: 3 * uy.u + 2 * digerleri - 0.7 * derinlik - 1.5 * ezber - 0.3 * d.puan });
   };
-  for (const d of hazir) { const u = uydur(d.g, beklenen); if (u && (u.onEk + u.sonEk).trim()) ekle(d, [], u, 0); }
+  // aynen kullanma: ön/son söz ekleniyorsa ya da yazıyla söylenen sayı rakamla isteniyorsa ("yirmi üç" → 23)
+  const yaziylaSayi = !/\d/.test(mesaj);
+  for (const d of hazir) { const u = uydur(d.g, beklenen); if (u && ((u.onEk + u.sonEk).trim() || (typeof d.g === "number" && yaziylaSayi))) ekle(d, [], u, 0); }
   for (const d of hazir) {
     // önce açıklaması mesajla uyuşan araçlar
     const sirali = araclar.filter(ad => T[ad][d.gt]).sort((x, y) => uyum([y], d.tetik).u - uyum([x], d.tetik).u);
