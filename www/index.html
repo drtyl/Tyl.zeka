@@ -131,6 +131,10 @@ svg.cizgi { width:100%; height:60px; display:block; }
     <div class="cubuk"><i id="gCubuk" style="width:0"></i></div>
     <div class="simdi" id="gSimdi"></div>
     <div id="gGrafik"></div>
+    <h2>Süren işler</h2>
+    <div class="not">İşçiler aynı anda, süre sınırı olmadan çalışır. Nabzı kesilen işçi için bekçi önce yardım ister; düzelmezse işi sonlandırır.</div>
+    <div id="isciler" class="kart" style="margin-top:6px"></div>
+    <div id="takilmalar"></div>
     <h2>Gelişim günlüğü</h2>
     <div id="gunluk"></div>
     <h2>Sınav: neyi öğrenmeye çalışıyor</h2>
@@ -159,6 +163,9 @@ svg.cizgi { width:100%; height:60px; display:block; }
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="aEvrim" style="width:auto"> Uygulama açıkken kendini geliştirsin</label>
       <div class="secimler" id="aHiz" style="margin-top:10px"><button data-h="yavas">Yavaş</button><button data-h="normal">Normal</button><button data-h="hizli">Hızlı</button></div>
       <div class="not" style="margin-top:8px">Telefon ekranı kapanınca ya da uygulama arka plana geçince durur, açınca devam eder.</div>
+      <div style="margin-top:12px"><b>Çalışma gücü</b> <span class="not" id="gucBilgi"></span></div>
+      <div class="secimler" id="aGuc" style="margin-top:6px"><button data-g="dusuk">Düşük</button><button data-g="orta">Orta</button><button data-g="yuksek">Yüksek</button></div>
+      <div class="not" style="margin-top:6px">Aynı anda kaç işçinin gelişim üzerinde çalışacağı. Yüksek daha hızlı gelişir ama pili daha çok kullanır.</div>
     </div>
     <h2>Yedek</h2>
     <div class="kart">
@@ -212,6 +219,31 @@ function durumCiz() {
 $("evrimAnahtar").onclick = () => { C.ayar.evrim = !C.ayar.evrim; C.ayarKaydet(); durumCiz(); if (bolum === "ayarlar") ayarlarCiz(); };
 C.on("durum", () => { durumCiz(); if (bolum === "gelisim") gelisimSayilar(); });
 let gunlukYeni = false;
+// ---------- Süren işler (işçiler ve bekçi) ----------
+const sureYaz = ms => ms < 60000 ? Math.round(ms / 1000) + " sn" : ms < 3600000 ? Math.round(ms / 60000) + " dk" : (ms / 3600000).toFixed(1) + " sa";
+function iscilerCiz() {
+  const k = $("isciler"); if (!k) return;
+  const l = C.isciler(), IK = { "çalışıyor": "⚙️", "yeniden sınıyor": "🔁", "zihni kopyalıyor": "📥", "yardım": "🆘", "boşta": "⏸️", "dinleniyor": "💤", "açılıyor": "⏳", "hata": "⚠️" };
+  k.textContent = "";
+  if (!l.length) { k.innerHTML = '<div class="not">İşçi yok (gelişme kapalı olabilir).</div>'; }
+  for (const I of l) {
+    const d = document.createElement("div"); d.className = "soru-satir";
+    const is = I.is ? `${esc(I.is.baslik)} · ${sureYaz(I.is.sure)}${I.is.nabiz > 5000 ? ' · <span style="color:var(--sari)">nabız yok ' + sureYaz(I.is.nabiz) + "</span>" : ""}` : "";
+    d.innerHTML = `<span class="d">${IK[I.durum] || "•"}</span><div style="flex:1;min-width:0"><div><b>${esc(I.ad)}</b> — ${esc(I.durum)}</div><div class="k" style="overflow:hidden;text-overflow:ellipsis">${is}${I.is && I.is.yer ? " · " + esc(I.is.yer) : ""}</div><div class="k">${I.tamam} iş bitirdi · ${I.kabul} kabul</div></div>`;
+    k.appendChild(d);
+  }
+  const t = C.takilmalar(), kr = C.karantina(), tk = $("takilmalar"); tk.textContent = "";
+  if (t.length || kr.araclar.length || kr.yontemler.length) {
+    const d = document.createElement("div"); d.className = "kart"; d.style.marginTop = "6px";
+    d.innerHTML = `<b>Takılan ve kurtarılan işler</b><div class="not">${t.filter(x => x.sonuc === "kendine geldi").length} kez kendine geldi · ${t.filter(x => /^sonlandırıldı/.test(x.sonuc)).length} kez sonlandırıldı</div>` +
+      t.slice(0, 4).map(x => `<div class="k">• ${esc(zamanYaz(x.t))}: ${esc(x.isci)} — ${esc(x.sonuc)}${x.yer ? " (" + esc(x.yer) + ")" : ""}</div>`).join("") +
+      (kr.araclar.length || kr.yontemler.length ? `<div style="margin-top:6px">Karantinada: ${kr.araclar.concat(kr.yontemler).map(a => `<button class="dugme kucuk" data-k="${esc(a)}" title="Karantinadan çıkar">${esc(a)} ✕</button>`).join(" ")}</div>` : "");
+    for (const b of d.querySelectorAll("button[data-k]")) b.onclick = () => { if (b.dataset.emin !== "1") { b.dataset.emin = "1"; b.textContent = "Çıkarılsın mı?"; return; } C.karantinadanCikar(b.dataset.k); iscilerCiz(); };
+    tk.appendChild(d);
+  }
+}
+C.on("isciler", () => { if (bolum === "gelisim") iscilerCiz(); });
+setInterval(() => { if (bolum === "gelisim") iscilerCiz(); }, 2000);
 C.on("gunluk", () => { gunlukYeni = true; if (bolum === "gelisim") gunlukCiz(); });
 C.on("evrim", s => { if (bolum === "gelisim") $("gSimdi").textContent = "Şu an: " + C.durum.son; if (s.kabul && bolum === "gelisim") { gelisimCiz(); } });
 
@@ -353,7 +385,7 @@ function gunlukCiz() {
   }
 }
 async function gelisimCiz() {
-  gelisimSayilar(); gunlukCiz();
+  gelisimSayilar(); gunlukCiz(); iscilerCiz();
   const ist = C.istatistik(), s = ist.sinavGecmisi || [];
   if (s.length > 1) {
     const w = 300, h = 60, mx = Math.max(...s.map(x => x.n)), pts = s.map((x, i) => `${(i / (s.length - 1)) * w},${h - 4 - (x.g / mx) * (h - 8)}`).join(" ");
@@ -639,6 +671,8 @@ function senCiz() {
 function ayarlarCiz() {
   $("aEvrim").checked = !!C.ayar.evrim;
   for (const b of $("aHiz").children) b.classList.toggle("secili", b.dataset.h === C.ayar.hiz);
+  for (const b of $("aGuc").children) b.classList.toggle("secili", b.dataset.g === (C.ayar.guc || "orta"));
+  { const G = C.GUC(); $("gucBilgi").textContent = "(düşük " + G.dusuk + ", orta " + G.orta + ", yüksek " + G.yuksek + " işçi · telefonda " + C.cekirdekSayisi() + " çekirdek)"; }
   $("aSesli").checked = !!C.ayar.sesli; $("aSesli").disabled = !C.sesVar();
   $("sesBilgi").textContent = (C.sesVar() ? "" : "Bu cihazda sesli okuma desteklenmiyor. ") + (C.dinlemeVar() ? "Sohbetteki 🎤 ile konuşarak yazabilirsin." : "Bu tarayıcıda ses tanıma yok; Android uygulamasında çalışır.");
   const hl = C.hatirlatmalar(), hk = $("hatListe"); hk.textContent = "";
@@ -648,6 +682,7 @@ function ayarlarCiz() {
     (C.ayar.sonYedek ? "Son yedek: " + zamanYaz(C.ayar.sonYedek) + "." : "Henüz yedek alınmadı.") + (C.ayar.yedekHatasi ? " Son otomatik yedek hatası: " + C.ayar.yedekHatasi : "");
   $("hakkinda").innerHTML = `Zihin · çekirdek sürüm 1 · ${Depo.yerli ? "Android uygulaması" : "tarayıcı"} · depo: ${esc(Depo.arkaUc)}<br>Zihin kendi dosyalarını uygulamanın içinde tutar ve onları kendisi değiştirir. Çekirdek (bu ekranlar, sınav kapısı, yedek, güvenli açılış) değişmez.`;
 }
+$("aGuc").onclick = e => { const b = e.target.closest("button"); if (!b) return; C.gucAyarla(b.dataset.g); ayarlarCiz(); };
 $("aEvrim").onchange = () => { C.ayar.evrim = $("aEvrim").checked; C.ayarKaydet(); durumCiz(); };
 $("aHiz").onclick = e => { const b = e.target.closest("button"); if (!b) return; C.ayar.hiz = b.dataset.h; C.ayarKaydet(); ayarlarCiz(); };
 $("aSesli").onchange = () => { C.ayar.sesli = $("aSesli").checked; C.ayarKaydet(); };

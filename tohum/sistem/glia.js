@@ -250,22 +250,40 @@ function gliaOgren(o) {
 const YONTEMLER = { genelle, tetikBudama, argumanDegistir, budama, ayar, kesif, gliaOgren };
 // EKLENTİLER: senin (ya da zihnin) yazdığı düşünme yöntemleri buraya eklenir: Z.glia.yontemEkle("ad", function (o) {...}, oran)
 const EK = {};
-function yontemEkle(ad, f, oran) { if (typeof f === "function") EK[ad] = { f, oran: typeof oran === "number" ? oran : 0.2 }; }
+function yontemEkle(ad, f, oran, secenek) { if (typeof f === "function") EK[ad] = { f, oran: typeof oran === "number" ? oran : 0.2, bosta: !!(secenek && secenek.bosta) }; }
+// Yöntem seçimi: Mühendis (sistem/kurul.js) varsa o seçer (deneyimden öğrenerek); yoksa oranlara göre rastgele
+function sec(or, o) {
+  for (const k of o.yasakYontem || []) if (k in or) or[k] = 0;      // karantinadaki yöntemler (bekçi)
+  let top = 0; for (const k in or) top += or[k];
+  if (top <= 0) return null;
+  if (Z.muhendis && typeof Z.muhendis.sec === "function") { try { const y = Z.muhendis.sec(or, o); if (y && or[y] > 0) return y; } catch (e) {} }
+  let r = o.rnd() * top;
+  for (const k in or) { r -= or[k]; if (r <= 0) return k; }
+  return null;
+}
+function calistir(yontem, o) {
+  let p; try { p = (YONTEMLER[yontem] || EK[yontem].f)(o); } catch (e) { p = { bos: true, baslik: yontem + " hata verdi: " + e.message }; }
+  if (p) {
+    p.yontem = p.yontem || yontem;
+    if (Z.muhendis && Z.muhendis.baglam) { try { p.baglam = Z.muhendis.baglam(o); } catch (e) {} }
+    if (p.dosyalar) { const s = JSON.stringify(p.dosyalar); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; p.iz = h.toString(36); }
+  }
+  return p || { bos: true, yontem, baslik: "", baglam: Z.muhendis && Z.muhendis.baglam ? Z.muhendis.baglam(o) : null };
+}
 function oner(o) {
-  // Çözülecek soru yoksa boşuna rastgele denemez: ara sıra sadeleşir, yoksa yeni şey öğretilmesini bekler
+  // Çözülecek soru yoksa: sadeleşme ya da "boşta çalışan" yöntemler (merak gibi); hiçbiri yoksa yeni şey öğretilmesini bekler
   if (!o.kalanSorular.length) {
-    if (o.rnd() < 0.15) { const p = budama(o); if (p) { p.yontem = "budama"; return p; } }
-    return { bos: true, bekle: true, yontem: "bekle", baslik: "Bütün sınavları geçiyorum; yeni bir şey öğretmeni bekliyorum." };
+    const or = { budama: 0.15 };
+    for (const k in EK) if (EK[k].bosta) or[k] = EK[k].oran;
+    const y = sec(or, o);
+    if (y) { const p = calistir(y, o); if (p && !p.bos) return p; }
+    return { bos: true, bekle: true, yontem: "bekle", baslik: "Bütün sınavları geçiyorum; yeni bir şey öğretmeni ya da merak edecek bir şey bulmayı bekliyorum." };
   }
   const or = Object.assign({}, ORANLAR);
   for (const k in EK) or[k] = EK[k].oran;
   if (!o.kalanSorular.some(q => q.adimlar.length === 1 && q.adimlar[0][1])) or.genelle = 0; else or.genelle = Math.max(or.genelle, 0.35);
-  let top = 0; for (const k in or) top += or[k];
-  let r = o.rnd() * top, yontem = "kesif";
-  for (const k in or) { r -= or[k]; if (r <= 0) { yontem = k; break; } }
-  let p; try { p = (YONTEMLER[yontem] || EK[yontem].f)(o); } catch (e) { p = { bos: true, baslik: yontem + " hata verdi: " + e.message }; }
-  if (p) p.yontem = yontem;
-  return p || { bos: true, yontem, baslik: "" };
+  const yontem = sec(or, o) || "kesif";
+  return calistir(yontem, o);
 }
 // Eklentilerin kullanabileceği yardımcılar
-Z.glia = { ORANLAR, oner, aracTurleri, yontemEkle, eklentiler: EK, yardim: { aracTurleri, uydur, uyum, girdiTuru, ciktiTuru, noronOner, gecerli, ARG_AD } };
+Z.glia = { ORANLAR, oner, sec, aracTurleri, yontemEkle, eklentiler: EK, yontemler: YONTEMLER, yardim: { aracTurleri, uydur, uyum, girdiTuru, ciktiTuru, noronOner, gecerli, ARG_AD } };

@@ -40,15 +40,38 @@
     if (Array.isArray(v)) return v.length <= SINIR.liste && v.every(uygun);
     return true;
   }
-  function korumali(f) {
-    const g = f.length === 2 ? function (a, b) { return uygun(a) && uygun(b) ? f(a, b) : undefined; }
-      : f.length >= 3 ? f : function (a) { return uygun(a) ? f(a) : undefined; };
+  // NABIZ: uzun işlerde "hâlâ çalışıyorum, şuradayım" sinyali (çalışma işçisi bekçiye iletir). Seyrek gönderilir.
+  const N = { fn: null, son: 0, yer: "", sik: false };
+  function nabiz(yer, zorla) {
+    N.yer = yer;
+    if (!N.fn) return;
+    const t = Date.now();
+    if (zorla || N.sik || t - N.son > 400) { N.son = t; try { N.fn(yer); } catch (e) {} }
+  }
+  // KARANTİNA: takılmaya ya da aşırı yavaşlığa sebep olan araçlar çalıştırılmaz (bekçi ekler)
+  const KARANTINA = new Set(), YAVAS = {}, ILK = {};
+  function korumali(f, ad) {
+    const calis = function (args) {
+      if (KARANTINA.has(ad)) return undefined;
+      // bir aracın ilk birkaç çağrısı hemen bildirilir: takılırsa bekçi suçluyu doğru bilsin
+      if ((ILK[ad] = (ILK[ad] || 0) + 1) <= 3) nabiz("araç: " + ad, true); else nabiz("araç: " + ad);
+      const t = Date.now();
+      try { return f.apply(null, args); }
+      finally {
+        const d = Date.now() - t;
+        if (d > 150) { YAVAS[ad] = (YAVAS[ad] || 0) + 1; if (YAVAS[ad] >= 4) { KARANTINA.add(ad); nabiz("karantina: " + ad, true); } }
+      }
+    };
+    const g = f.length === 2 ? function (a, b) { return uygun(a) && uygun(b) ? calis([a, b]) : undefined; }
+      : f.length >= 3 ? function () { return calis(Array.from(arguments)); } : function (a) { return uygun(a) ? calis([a]) : undefined; };
+    Object.defineProperty(g, "length", { value: f.length });
     return g;
   }
   // Zihni kur: kod dosyalarını sırayla çalıştır
   function zihinKur(dosyalar, H) {
     const Z = { H, araclar: {}, aracBilgi: {}, noronlar: [], hatalar: [], durum: {} };
-    Z.arac = function (ad, f, aciklama) { if (typeof f === "function") { Z.araclar[ad] = korumali(f); Z.aracBilgi[ad] = aciklama || ad; } };
+    Z.arac = function (ad, f, aciklama) { if (typeof f === "function") { Z.araclar[ad] = korumali(f, ad); Z.aracBilgi[ad] = aciklama || ad; } };
+    Z.nabiz = nabiz; Z.karantina = KARANTINA;
     for (const y of kodYollari(dosyalar)) {
       try { derle(dosyalar[y])(Z); }
       catch (e) { if (y.startsWith("sistem/")) throw new Error(y + ": " + e.message); Z.hatalar.push(y + ": " + e.message); }
@@ -80,9 +103,10 @@
     const Z = zihinKur(dosyalar, kopya(H0));
     const gecen = new Set();
     for (const q of sorular) {
+      nabiz("sınav: " + q.id);
       let ok = false; try { ok = soruSina(Z, H0, q, durum); } catch (e) { ok = false; }
       if (ok) gecen.add(q.id);
-      if (bitis && Date.now() > bitis + 4000) throw new Error("sınav çok uzun sürdü");
+      if (bitis && bitis !== Infinity && Date.now() > bitis + 4000) throw new Error("sınav çok uzun sürdü");
     }
     return { gecen, toplam: sorular.length, Z };
   }
@@ -97,12 +121,20 @@
   // ---------- MOTOR: yaşayan zihin ----------
   function Motor() {
     let D = {}, Z = null, H = null, sorular = [], son = {}, taban = null, tabanSurum = -1, surum = 0;
+    let kodSurum = 1, hafizaSurum = 1; const degisim = {};   // paralel çalışmada kimin neyi ne zaman değiştirdiği
     let ist = {}, adim = 0, rnd = rastgele(Date.now() % 100000);
     const kodlar = () => { const o = {}; for (const y in D) if (/\.js$/.test(y)) o[y] = D[y]; return o; };
     function durumNesnesi() { return { sinav: taban ? { gecen: taban.gecen.size, toplam: taban.toplam } : null }; }
     function hafizaYazilari() {
       const w = {};
-      for (const k in HAFIZA) { const s = JSON.stringify(H[k]); if (s !== son[k]) { son[k] = s; D[HAFIZA[k]] = s; w[HAFIZA[k]] = s; } }
+      let degisti = false;
+      for (const k in HAFIZA) {
+        const s = JSON.stringify(H[k]); if (s === son[k]) continue;
+        if (!degisti) { hafizaSurum++; degisti = true; }
+        if (k === "durum") { let eski = {}; try { eski = JSON.parse(son[k] || "{}") || {}; } catch (e) {} for (const x of new Set(Object.keys(eski).concat(Object.keys(H.durum || {})))) if (JSON.stringify(eski[x]) !== JSON.stringify((H.durum || {})[x])) degisim["durum." + x] = hafizaSurum; }
+        else degisim[k] = hafizaSurum;
+        son[k] = s; D[HAFIZA[k]] = s; w[HAFIZA[k]] = s;
+      }
       return w;
     }
     function tabanSinav() {
@@ -111,7 +143,7 @@
       if (Z) Z.durum = durumNesnesi();
       return taban;
     }
-    function yukle(dosyalar, istatistik) {
+    function yukle(dosyalar, istatistik, base, karantina) {
       // Önce yeni zihni ayrı kur; kurulamazsa eski zihin olduğu gibi kalır
       const D2 = Object.assign({}, dosyalar), H2 = hafizaOku(D2);
       const kodlar2 = {}; for (const y in D2) if (/\.js$/.test(y)) kodlar2[y] = D2[y];
@@ -120,6 +152,8 @@
       son = {}; for (const k in HAFIZA) son[k] = JSON.stringify(H[k]);
       try { sorular = JSON.parse(D[SINAV] || "[]"); } catch (e) { sorular = []; }
       surum++;
+      if (base) { kodSurum = base.kod; hafizaSurum = base.hafiza; } else { kodSurum = Date.now(); hafizaSurum = Math.max(hafizaSurum, 1); }
+      if (karantina) karantinaEkle(karantina);
       const t = tabanSinav();
       return { hatalar: Z.hatalar, noronSayisi: Z.noronlar.length, aracSayisi: Object.keys(Z.araclar).length, sinav: { gecen: t.gecen.size, toplam: t.toplam, gecemeyen: sorular.filter(q => !t.gecen.has(q.id)).map(q => q.id) } };
     }
@@ -133,7 +167,7 @@
     }
     let idSayac = 0;
     const yeniId = on => { let id; do { id = on + Date.now().toString(36) + (idSayac++).toString(36); } while (sorular.some(q => q.id === id)); return id; };
-    function sinavKaydet() { const s = JSON.stringify(sorular, null, 1); D[SINAV] = s; surum++; return s; }
+    function sinavKaydet() { const s = JSON.stringify(sorular, null, 1); D[SINAV] = s; surum++; kodSurum++; return s; }
     function geri(g) {
       hazir(); Z.H = H;
       const r = Z.beyin.geri(g) || {};
@@ -154,25 +188,87 @@
       return { sonuc: r, yazilar };
     }
     // ---------- EVRİM: glia bir değişiklik önerir, kapı sınar ----------
-    function evrimAdim(butceMs) {
+    // Paralel çalışma: ÇALIŞMA İŞÇİLERİ evrimTeklif ile öneri üretip kendi kopyalarında sınar;
+    // KONUŞMA İŞÇİSİ (gerçek zihin) teklifUygula ile kabul eder. Zihin bu arada değiştiyse öneri yeniden sınanır.
+    function hafizaFarki() {
+      // anlık kopyadan bu yana değişen hafıza (durum alt anahtar düzeyinde)
+      const f = {};
+      for (const k in HAFIZA) {
+        const sj = JSON.stringify(H[k]); if (sj === son[k]) continue;
+        if (k === "durum") {
+          const eski = (() => { try { return JSON.parse(son[k] || "{}") || {}; } catch (e) { return {}; } })(), d = {};
+          const anahtarlar = new Set(Object.keys(eski).concat(Object.keys(H.durum || {})));
+          for (const x of anahtarlar) { const a = JSON.stringify(eski[x]), b = JSON.stringify((H.durum || {})[x]); if (a !== b) d[x] = (H.durum || {})[x] === undefined ? null : (H.durum || {})[x]; }
+          f.durum = d;
+        } else f[k] = H[k];
+        son[k] = sj;
+      }
+      return f;
+    }
+    function evrimTeklif(butceMs, sinirsiz, yasakYontem) {
       hazir(); adim++;
-      const bitis = Date.now() + (butceMs || 300);
+      const bitis = sinirsiz ? Infinity : Date.now() + (butceMs || 300);
+      const gliaBitis = Date.now() + (butceMs || 300);
+      nabiz("sınav tabanı", true);
       const t = tabanSinav();
       const kalan = sorular.filter(q => !t.gecen.has(q.id));
       const o = {
-        kalanSorular: kalan, cozulenSorular: sorular.filter(q => t.gecen.has(q.id)), dosyalar: kodlar(), rnd, bitis, adim, istatistik: ist,
+        kalanSorular: kalan, cozulenSorular: sorular.filter(q => t.gecen.has(q.id)), dosyalar: kodlar(), rnd, bitis: gliaBitis, adim, istatistik: ist, yasakYontem: yasakYontem || [],
+        nabiz: yer => nabiz("glia: " + yer),
         sayac() { let n; do { n = (H.durum.evrimSayac = (H.durum.evrimSayac || 0) + 1); } while (D["noronlar/cevap/e" + n + ".js"] || D["araclar/kesif" + n + ".js"]); return n; }
       };
       Z.H = H;
+      const base = { kod: kodSurum, hafiza: hafizaSurum };
       let p;
-      try { p = Z.glia.oner(o); } catch (e) { return { sonuc: { kabul: false, baslik: "Glia hata verdi: " + e.message }, yazilar: hafizaYazilari(), istatistik: ist }; }
+      nabiz("glia öneriyor", true);
+      try { p = Z.glia.oner(o); } catch (e) { return { tur: "bos", base, yontem: "?", baslik: "Glia hata verdi: " + e.message, hafizaFark: hafizaFarki() }; }
       const yontem = (p && p.yontem) || "?";
-      const s = (p && p.bekle) ? { deneme: 0, kabul: 0 } : (ist[yontem] = ist[yontem] || { deneme: 0, kabul: 0 });
-      s.deneme++;
-      const yazHafiza = hafizaYazilari();
-      // ÖDEV: zihin kendine alıştırma sorusu ekleyebilir. Yalnızca ŞU AN ÇÖZEMEDİĞİ sorular kabul edilir
-      // (kolay soru ekleyip sınavı şişiremez); en çok 30 açık ödev; ödevler senin sorularını asla silmez.
-      if (p && Array.isArray(p.odevler) && p.odevler.length) {
+      if (p && Array.isArray(p.odevler) && p.odevler.length) return { tur: "odev", base, yontem, p: { odevler: p.odevler, baslik: p.baslik, baglam: p.baglam }, hafizaFark: hafizaFarki() };
+      if (!p || p.bos || !p.dosyalar) return { tur: "bos", base, yontem, bekle: !!(p && p.bekle), baslik: (p && p.baslik) || "", baglam: p && p.baglam, hafizaFark: hafizaFarki() };
+      const k = kodTeklifSina(p, bitis);
+      const yeniler = Object.keys(p.dosyalar).filter(y => p.dosyalar[y] !== null && !(y in D));
+      return Object.assign({ tur: "kod", base, yontem, p, yeniler, hafizaFark: hafizaFarki() }, k);
+    }
+    // Bir kod önerisini bu zihnin şimdiki haliyle sına (paralel işçide yeniden sınama için de)
+    function kodTeklifSina(p, bitis) {
+      for (const y in p.dosyalar) {
+        if (!YAZILABILIR.test(y)) return { kabul: false, red: "Reddedildi: " + y + " değiştirilemez" };
+        if (p.dosyalar[y] === null && SILINEMEZ.test(y)) return { kabul: false, red: "Reddedildi: " + y + " silinemez" };
+      }
+      const t = tabanSinav();
+      const yeni = kodlar();
+      for (const y in p.dosyalar) { if (p.dosyalar[y] === null) delete yeni[y]; else yeni[y] = p.dosyalar[y]; }
+      nabiz("öneri sınanıyor: " + (p.baslik || ""), true);
+      let c;
+      try { c = sinavYap(yeni, H, sorular, durumNesnesi(), bitis); } catch (e) { return { kabul: false, sebep: "çalışmadı: " + e.message }; }
+      let bozulan = 0; for (const id of t.gecen) if (!c.gecen.has(id)) bozulan++;
+      const kazanc = c.gecen.size - t.gecen.size;
+      const kabul = bozulan === 0 && (p.bagimsiz || p.sadelesme ? kazanc >= 0 : kazanc > 0) && c.Z.hatalar.length <= Z.hatalar.length;
+      return { kabul, bozulan, kazanc, gecen: Array.from(c.gecen), toplam: c.toplam, puanOnce: t.gecen.size,
+        cozulen: sorular.filter(q => c.gecen.has(q.id) && !t.gecen.has(q.id)).map(q => q.adimlar[q.adimlar.length - 1][0]),
+        sebep: kabul ? "" : bozulan ? bozulan + " sınav sorusunu bozdu" : "sınavda bir şey kazandırmadı" };
+    }
+    function teklifSina(p, sinirsiz) { hazir(); Z.H = H; return Object.assign({ base: { kod: kodSurum, hafiza: hafizaSurum } }, kodTeklifSina(p, sinirsiz ? Infinity : Date.now() + 3000)); }
+    // Konuşma işçisinde: teklifi gerçek zihne uygula
+    function teklifUygula(T, yerel) {
+      hazir();
+      if (!yerel && T.hafizaFark) {
+        for (const k in T.hafizaFark) {
+          if (!(k in HAFIZA)) continue;
+          if (k === "durum") { for (const x in T.hafizaFark.durum) if ((degisim["durum." + x] || 0) <= T.base.hafiza) { if (T.hafizaFark.durum[x] === null) delete H.durum[x]; else H.durum[x] = T.hafizaFark.durum[x]; } }
+          else if ((degisim[k] || 0) <= T.base.hafiza) H[k] = T.hafizaFark[k];
+        }
+      }
+      const yontem = T.yontem || "?";
+      const s = (T.bekle || yontem === "bekle") ? { deneme: 0, kabul: 0 } : (ist[yontem] = ist[yontem] || { deneme: 0, kabul: 0 });
+      const kaydet = (kabul, kazanc) => {
+        if (T.bekle || yontem === "bekle") return;
+        s.deneme++; if (kabul) s.kabul++;
+        ist.son = (ist.son || []).concat([{ y: yontem, k: kabul ? 1 : 0, g: kazanc || 0, b: (T.p && T.p.baglam) || T.baglam || null, h: (T.p && T.p.iz) || null }]).slice(-300);
+      };
+      Z.H = H;
+      if (T.tur === "odev") {
+        const t = tabanSinav(), p = T.p;
         const acik = sorular.filter(q => q.kaynak === "ödev" && !t.gecen.has(q.id)).length;
         const eklenen = [];
         for (const od of p.odevler.slice(0, 5)) {
@@ -184,42 +280,52 @@
           eklenen.push({ id: yeniId("o"), kaynak: "ödev", kaynakAciklama: String(od.kaynak || "").slice(0, 80), adimlar: [[od.adimlar[0][0].slice(0, 200), od.adimlar[0][1].slice(0, 300)]] });
         }
         Z.H = H;
+        const yazHafiza = hafizaYazilari();
+        kaydet(eklenen.length > 0, 0);
         if (!eklenen.length) return { sonuc: { kabul: false, yontem, baslik: "Kendine ödev arıyor" }, yazilar: yazHafiza, istatistik: ist };
         sorular.push(...eklenen);
-        // çözülmüş eski ödevler çok birikirse en eskileri çıkar
         let odev = sorular.filter(q => q.kaynak === "ödev");
         while (odev.length > 80) { const q = odev.find(x => t.gecen.has(x.id)) || odev[0]; sorular.splice(sorular.indexOf(q), 1); odev = sorular.filter(x => x.kaynak === "ödev"); }
         const y = Object.assign({}, yazHafiza); y[SINAV] = sinavKaydet();
-        s.kabul++;
         return { sonuc: { kabul: true, yontem, tur: "odev", duzey: "öğrenme", baslik: "Kendine " + eklenen.length + " ödev verdi", ayrinti: eklenen.map(q => "\"" + q.adimlar[0][0] + "\" → \"" + q.adimlar[0][1] + "\"").join(" · "), puanOnce: t.gecen.size, puanSonra: t.gecen.size, toplam: sorular.length, dosyalar: [] }, yazilar: y, istatistik: ist };
       }
-      if (!p || p.bos || !p.dosyalar) return { sonuc: { kabul: false, yontem, bekle: !!(p && p.bekle), baslik: (p && p.baslik) || "" }, yazilar: yazHafiza, istatistik: ist };
-      // Koruma: yalnızca zihnin kod dosyaları değişebilir; sınav, hafıza ve çekirdek değişemez
-      for (const y in p.dosyalar) {
-        if (!YAZILABILIR.test(y)) return { sonuc: { kabul: false, yontem, baslik: "Reddedildi: " + y + " değiştirilemez" }, yazilar: yazHafiza, istatistik: ist };
-        if (p.dosyalar[y] === null && SILINEMEZ.test(y)) return { sonuc: { kabul: false, yontem, baslik: "Reddedildi: " + y + " silinemez" }, yazilar: yazHafiza, istatistik: ist };
-      }
-      const yeni = kodlar();
-      for (const y in p.dosyalar) { if (p.dosyalar[y] === null) delete yeni[y]; else yeni[y] = p.dosyalar[y]; }
-      let c;
-      try { c = sinavYap(yeni, H, sorular, durumNesnesi(), bitis); } catch (e) { return { sonuc: { kabul: false, yontem, baslik: p.baslik, sebep: "çalışmadı: " + e.message }, yazilar: yazHafiza, istatistik: ist }; }
-      let bozulan = 0; for (const id of t.gecen) if (!c.gecen.has(id)) bozulan++;
-      const kazanc = c.gecen.size - t.gecen.size;
-      const kabul = bozulan === 0 && (p.bagimsiz || p.sadelesme ? kazanc >= 0 : kazanc > 0) && c.Z.hatalar.length <= Z.hatalar.length;
-      const sonuc = { kabul, yontem, tur: p.tur, duzey: p.duzey || (p.tur === "genelle" || p.tur === "tetikBudama" || p.tur === "argumanDegistir" || p.tur === "budama" ? "nöron" : p.tur === "kesif" ? "araç" : p.tur === "gliaOgren" ? "sistem" : ""),
-        baslik: p.baslik, ayrinti: p.ayrinti, puanOnce: t.gecen.size, puanSonra: c.gecen.size, toplam: t.toplam, bozulan, cozulen: sorular.filter(q => c.gecen.has(q.id) && !t.gecen.has(q.id)).map(q => q.adimlar[q.adimlar.length - 1][0]) };
-      if (!kabul) { sonuc.sebep = bozulan ? bozulan + " sınav sorusunu bozdu" : "sınavda bir şey kazandırmadı"; return { sonuc, yazilar: yazHafiza, istatistik: ist }; }
-      // Kabul: zihin değişir
-      s.kabul++;
+      if (T.tur !== "kod") { kaydet(false, 0); return { sonuc: { kabul: false, yontem, bekle: !!T.bekle, baslik: T.baslik || "" }, yazilar: hafizaYazilari(), istatistik: ist }; }
+      const p = T.p;
+      if (T.red) { kaydet(false, 0); return { sonuc: { kabul: false, yontem, baslik: T.red }, yazilar: hafizaYazilari(), istatistik: ist }; }
+      const sonuc = { kabul: !!T.kabul, yontem, tur: p.tur, duzey: p.duzey || (p.tur === "genelle" || p.tur === "tetikBudama" || p.tur === "argumanDegistir" || p.tur === "budama" ? "nöron" : p.tur === "kesif" ? "araç" : p.tur === "gliaOgren" ? "sistem" : ""),
+        baslik: p.baslik, ayrinti: p.ayrinti, puanOnce: T.puanOnce, puanSonra: T.kabul ? T.gecen.length : T.puanOnce, toplam: T.toplam, bozulan: T.bozulan, cozulen: T.cozulen || [] };
+      if (!T.kabul) { sonuc.sebep = T.sebep; kaydet(false, 0); return { sonuc, yazilar: hafizaYazilari(), istatistik: ist }; }
+      // Zihin bu öneri sınanırken değiştiyse (başka işçi, senin eklediğin bir şey…) öneri yeni haliyle yeniden sınanmalı
+      if (!yerel && T.base.kod !== kodSurum) return { yenidenSina: true, p: adCakismasiniCoz(p, T.yeniler), sonuc: { kabul: false, yontem, baslik: p.baslik, sebep: "zihin bu arada değişti; yeniden sınanacak" }, yazilar: hafizaYazilari(), istatistik: ist };
+      kaydet(true, T.kazanc);
       if (p.istatistikSifirla) ist = {};
-      const yazilar = Object.assign({}, yazHafiza);
+      const yazilar = Object.assign({}, hafizaYazilari());
       for (const y in p.dosyalar) { if (p.dosyalar[y] === null) delete D[y]; else D[y] = p.dosyalar[y]; yazilar[y] = p.dosyalar[y]; }
-      Z = zihinKur(kodlar(), H); surum++;
-      taban = c; taban.Z = null; tabanSurum = surum; Z.durum = durumNesnesi();
+      Z = zihinKur(kodlar(), H); surum++; kodSurum++;
+      taban = { gecen: new Set(T.gecen), toplam: T.toplam, Z: null }; tabanSurum = surum; Z.durum = durumNesnesi();
       sonuc.dosyalar = Object.keys(p.dosyalar);
       sonuc.noronSayisi = Z.noronlar.length; sonuc.aracSayisi = Object.keys(Z.araclar).length;
       return { sonuc, yazilar, istatistik: ist };
     }
+    // İki işçi aynı anda aynı adla (e12 gibi) yeni dosya önerdiyse sonraki yeni bir numara alır
+    function adCakismasiniCoz(p, yeniler) {
+      const d = Object.assign({}, p.dosyalar); let degisti = false, baslik = p.baslik, ayrinti = p.ayrinti;
+      for (const y of yeniler || []) {
+        if (!(y in D) || d[y] === undefined) continue;
+        const m = /^(.*\/)([a-z]+)(\d+)\.js$/.exec(y); if (!m) continue;
+        let n = Number(m[3]); let yeniYol; do { n++; yeniYol = m[1] + m[2] + n + ".js"; } while (yeniYol in D || yeniYol in d);
+        const eski = m[2] + m[3], yeniAd = m[2] + n;
+        d[yeniYol] = String(d[y]).replace(new RegExp("\\b" + eski + "\\b", "g"), yeniAd); delete d[y]; degisti = true;
+        const re = new RegExp("\\b" + eski + "\\b", "g"); if (baslik) baslik = String(baslik).replace(re, yeniAd); if (ayrinti) ayrinti = String(ayrinti).replace(re, yeniAd);
+        if (H.durum.evrimSayac !== undefined && n > H.durum.evrimSayac) H.durum.evrimSayac = n;
+      }
+      return degisti ? Object.assign({}, p, { dosyalar: d, baslik, ayrinti }) : p;
+    }
+    function evrimAdim(butceMs) { return teklifUygula(evrimTeklif(butceMs), true); }
+    // Konuşma işçisinin anlık kopyası: çalışma işçileri bununla kurulur
+    function anlik() { hazir(); hafizaYazilari(); return { dosyalar: Object.assign({}, D), base: { kod: kodSurum, hafiza: hafizaSurum }, istatistik: ist, karantina: Array.from(KARANTINA) }; }
+    function istatistikAyarla(x) { if (x && typeof x === "object") ist = x; }
+    function karantinaEkle(l) { for (const a of l || []) KARANTINA.add(a); return { karantina: Array.from(KARANTINA) }; }
     // ---------- METİN OKUMA ----------
     function oku(baslik, metin) {
       hazir(); Z.H = H;
@@ -288,7 +394,7 @@
       const dosya = Object.keys(degisiklik).find(y => degisiklik[y] !== null);
       for (const x of ornekler || []) if (x && x.mesaj && x.beklenen && dosya) sorular.push({ id: yeniId("s"), kaynak: "senin", dosya, adimlar: [[x.mesaj, x.beklenen]] });
       yazilar[SINAV] = sinavKaydet();
-      Z = zihinKur(kodlar(), H); surum++; tabanSinav();
+      Z = zihinKur(kodlar(), H); surum++; kodSurum++; tabanSinav();
       r.noronSayisi = Z.noronlar.length; r.aracSayisi = Object.keys(Z.araclar).length; r.sinav = durumNesnesi().sinav; r.eklendi = true;
       return { sonuc: r, yazilar };
     }
@@ -307,8 +413,8 @@
         hatalar: Z.hatalar, istatistik: ist
       };
     }
-    return { yukle, cevapla, geri, evrimAdim, saglik, bilgi, dene, ekle, oku, metinSil, harita, odevEkle, soruSil, get Z() { return Z; }, get H() { return H; }, get sorular() { return sorular; } };
+    return { yukle, cevapla, geri, evrimAdim, evrimTeklif, teklifSina, teklifUygula, anlik, karantinaEkle, istatistikAyarla, surumler: () => ({ kod: kodSurum, hafiza: hafizaSurum }), saglik, bilgi, dene, ekle, oku, metinSil, harita, odevEkle, soruSil, get Z() { return Z; }, get H() { return H; }, get sorular() { return sorular; } };
   }
-  const ZihinMotor = { Motor, zihinKur, hafizaOku, sinavYap, uyuyor, norm, HAFIZA, SINAV };
+  const ZihinMotor = { Motor, nabizBagla: (fn, sik) => { N.fn = fn; N.sik = !!sik; }, KARANTINA, zihinKur, hafizaOku, sinavYap, uyuyor, norm, HAFIZA, SINAV };
   if (typeof module !== "undefined" && module.exports) module.exports = ZihinMotor; else kok.ZihinMotor = ZihinMotor;
 })(typeof self !== "undefined" ? self : this);

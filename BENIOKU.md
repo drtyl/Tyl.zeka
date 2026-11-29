@@ -115,7 +115,32 @@ Glia rastgele denemez:
 - Çekirdek yalnızca zihnin **şu an çözemediği** soruları kabul eder. Böylece kolay soru ekleyip sınavı şişiremez.
 - Aynı anda en çok 30 açık ödev olabilir. Ödevler senin sorularını asla silmez.
 
-### Korumalar
+### Aynı anda çalışan işçiler ve bekçi (Gelişim → Süren işler)
+- **Konuşma işçisi** gerçek zihindir: seninle konuşur, önerileri kabul eder, hiç uzun iş yapmaz. Bu yüzden zihin ne kadar çalışırsa çalışsın cevabı gecikmez.
+- **Çalışma işçileri** (Ayarlar → Çalışma gücü: düşük 1, orta 2, yüksek çekirdek sayısı kadar, en çok 4) zihnin kopyasıyla aynı anda, süre sınırı olmadan öneri üretip sınar.
+- Her öneri yine tek kapıdan geçer. Öneri sınanırken zihin değiştiyse (başka işçi, senin eklediğin bir şey) öneri zihnin yeni haliyle yeniden sınanır. İki işçi aynı adla (e12 gibi) dosya önerirse sonraki yeni numara alır.
+- **Nabız ve bekçi:** Her işçi çalışırken "şuradayım" diye nabız gönderir. 20 sn nabız gelmezse bekçi **yardım ister**: yerine yardımcı işçi açılır, iş sürer, takılana 30 sn ek süre verilir. Kendine gelirse devam eder. Gelmezse **sonlandırılır**. Aynı araç ya da yöntem iki ayrı takılmaya sebep olursa **karantinaya** alınır, yani bir daha kullanılmaz. Karantinadan çıkarmak için Gelişim → Takılan ve kurtarılan işler → ✕.
+- Çok yavaş çalışan araçlar (4 kez 150 ms'yi geçen) da kendiliğinden karantinaya alınır.
+
+### Merak (yenilik)
+- Zihin, hiç kullanmadığı becerilerine (araçlarına) merak eder. Bir soru icat eder, cevabını aracıyla hesaplar ve kendine ödev verir. Ödevi çözen nöronu evrim yazar.
+- Hiç denenmemiş beceri en çok ödülü alır, aynı şeyi tekrar tekrar denemez. Sınav soruları bitince de çalışır, yani zihin boş durmaz.
+- Arada bir sana sık yazdığın ama anlamını bilmediği bir sözü sorar.
+- Sohbette: `neler keşfettin`.
+
+### Anlam katmanı
+- Sözlerin anlamını kullanımdan öğrenir: hep aynı cevapla ya da aynı cümlelerde geçen sözler yakındır. "günaydın" ≈ "sabah" bağını kendisi bulur.
+- Hiçbir nöron bilmediğinde, anlamca en yakın öğrendiği mesajın cevabını verir (güveni düşüktür).
+- Evrimde bir becerisini anlamca yakın söyleyişlere taşır (sınav kapısından geçerse).
+- Sohbette: `kalem kelimesine yakın sözler`, `naber ile nasılsın benzer mi`, `anlam haritan`.
+
+### Yönetim kurulu (öğrenen dört nöron)
+- **Hakem:** Birden çok nöron cevap verirse kimin konuşacağını seçer. Sınavdaki doğru/yanlışlardan ve 👍 👎 ✎'den öğrenir. Yetkisi başta sıfırdır; seçimi eski kuraldan daha çok doğru bulursa yetkisi %10 artar. Ağırlıkları `sistem/kurul-agirlik.js` dosyasındadır ve o dosya da ancak sınav kapısından geçerek değişir.
+- **Bekçi:** Sık 👎 alan, çok geniş tetikli nöronları bulur. Tetiğini daraltmayı ya da silmeyi önerir. Önerisi kabul edildikçe neye "kötü" diyeceğini öğrenir. Sınav sorusu silemez.
+- **Mühendis:** Hangi gelişim yönteminin hangi durumda işe yaradığını öğrenir ve sıradaki işi seçer. Daha önce reddedilmiş önerinin aynısını yeniden sınamaz.
+- **Mimar:** Keşif oranını ve öğrenme hızını ilerlemeye göre ayarlar. Hakem gelişmezse ona yeni bir duyu (girdi) ekletir.
+- Sohbette: `yönetim kurulun`, `hakem raporu`, `bekçi raporu`, `mühendis raporu`, `neden ilerleyemiyorsun`, `mimar raporu`.
+
 
 - **Sürümler:** Yapı ya da sistem değişikliğinden önce ve her 10 kabulde bir kodunun kopyası saklanır. Doğum sürümüyle birlikte son 12 sürüm durur. **Zihin → Sürümler** ekranından istediğine dönebilirsin.
 - **Güvenli açılış:** Zihin açılamazsa ya da açılış yarıda kalırsa çekirdek kendiliğinden son sağlam sürüme döner. O da olmazsa hafızayı koruyarak başlangıç koduna döner. Bu durum denendi: `beyin.js` bilerek bozuldu, uygulama kendiliğinden önceki sürüme döndü ve konuşmaya devam etti.
@@ -169,6 +194,8 @@ Tarayıcı sürümünde zihin Chrome'un deposunda durur, otomatik yedek yoktur. 
 ---
 
 ## Denemeler (bilgisayarda yapıldı)
+
+**Paralel çalışma (tarayıcı, telefon boyutu, 2 işçi):** Yeni zihin 60 saniyede sınavı 27/27'den 106/106'ya çıkardı (merak ödevleri dahil). İşçiler çalışırken sohbet cevabı 5–16 ms'de geldi. Sonsuz döngülü bir araç eklendiğinde bekçi önce yardım istedi, sonra işçileri sonlandırdı, ikinci takılmada aracı karantinaya aldı. Sohbet bu sırada hiç takılmadı. Eski sürümden yükseltmede yeni dosyalar eklendi, senin k- dosyan ve hafıza korundu.
 
 **Node (`node test/zihin-deneme.js 300`):**
 

@@ -2,7 +2,7 @@
 // Görevleri: zihni dosyalarından başlatmak, işçiyle konuşmak, kendini geliştirmesini sürdürmek,
 // her değişikliği kaydetmek (gelişim günlüğü), sürüm tutmak, bozulursa geri dönmek (güvenli açılış) ve yedek almak.
 (function (kok) {
-  const TOHUM_SURUM = 6;
+  const TOHUM_SURUM = 7;
   const Z_ON = "zihin/", GUNLUK = "cekirdek/gunluk.json", IST = "cekirdek/istatistik.json", SURUMLER = "cekirdek/surumler.json", ACILIS = "cekirdek/acilis.json", AYAR = "cekirdek/ayarlar.json";
   const json = (y, varsayilan) => { try { const s = Depo.oku(y); return s ? JSON.parse(s) : varsayilan; } catch (e) { return varsayilan; } };
   const bekle = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +12,7 @@
   const C = {
     on(ad, f) { (olaylar[ad] = olaylar[ad] || []).push(f); },
     durum: { hazir: false, sinav: null, noronSayisi: 0, aracSayisi: 0, evrimAdim: 0, kabul: 0, son: "", calisiyor: false },
-    ayar: { evrim: true, hiz: "normal", sesli: false, sonYedek: null }
+    ayar: { evrim: true, hiz: "normal", guc: "orta", sesli: false, sonYedek: null }
   };
 
   // ---------- İşçi ----------
@@ -38,7 +38,7 @@
   const zihinDosyalari = () => { const o = Depo.hepsi(Z_ON, true); for (const y in o) if (y.startsWith("sohbet/")) delete o[y]; return o; };
   async function zihinYukle() {
     isciAc();
-    const r = await iste("yukle", { dosyalar: zihinDosyalari(), istatistik: json(IST, {}).glia || {} }, 60000);
+    const r = await iste("yukle", { dosyalar: zihinDosyalari(), istatistik: json(IST, {}).glia || {}, karantina: (json(KARANTINA_Y, { araclar: [] }).araclar || []) }, 60000);
     if (!r.ok) throw new Error(r.hata);
     durumGuncelle(r.cevap);
     return r.cevap;
@@ -114,6 +114,7 @@
     let n = 0;
     for (const y in kok.TOHUM) {
       if (!/\.js$/.test(y)) continue;                    // başlangıç kod dosyaları (sistem, nöronlar, araçlar)
+      if (y === "sistem/kurul-agirlik.js") continue;      // Hakem'in öğrendikleri: güncellemede korunur
       const eski = Depo.oku(Z_ON + y); let yeni = kok.TOHUM[y];
       if (!eski || eski === yeni) continue;
       const re = /const\s+([A-Z_0-9]+)\s*=\s*\/\*ayar\*\/(true|false|-?\d+(?:\.\d+)?)/g, deg = {}; let m;
@@ -125,6 +126,7 @@
   }
   async function baslat() {
     await Depo.ac();
+    karantina = json(KARANTINA_Y, { araclar: [], yontemler: [] }); karantina.araclar = karantina.araclar || []; karantina.yontemler = karantina.yontemler || [];
     C.ayar = Object.assign(C.ayar, json(AYAR, {}));
     { const g = json(GUNLUK, []), t = g.filter(x => !/^Bir deneme takıldı/.test(x.baslik)); if (t.length !== g.length) Depo.yaz(GUNLUK, JSON.stringify(t)); }
     let ilk = false;
@@ -169,7 +171,8 @@
     const ist = json(IST, {}); C.durum.evrimAdim = ist.adim || 0; C.durum.kabul = ist.kabul || 0;
     C.durum.hazir = true; yay("durum", C.durum);
     if (!Depo.yerli) for (const h of json(HAT, [])) webKur(h);
-    evrimDongusu();
+    sonIst = json(IST, {}).glia || null;
+    evrimBaslat();
     setInterval(() => otomatikYedek(false), 60 * 1000);
     document.addEventListener("visibilitychange", () => { if (document.hidden) { Depo.bekle(); otomatikYedek(true); } });
     return C.durum;
@@ -233,34 +236,155 @@
   }
   const kisalt = (s, n) => (s = String(s)).length > n ? s.slice(0, n - 1) + "…" : s;
 
-  // ---------- Kendi kendine gelişme ----------
-  const HIZ = { yavas: { butce: 250, ara: 2500 }, normal: { butce: 350, ara: 700 }, hizli: { butce: 600, ara: 120 } };
-  let beklemede = false;
-  async function evrimDongusu() {
-    for (;;) {
+  // ---------- Kendi kendine gelişme: AYNI ANDA ÇALIŞAN İŞÇİLER ve BEKÇİ ----------
+  // Konuşma işçisi gerçek zihindir; seninle konuşur ve önerileri kabul eder. Çalışma işçileri zihnin kopyasıyla
+  // aynı anda, süre sınırı olmadan öneri üretip sınar. Her işçi çalışırken nabız gönderir.
+  // BEKÇİ: nabzı kesilen işçi için önce YARDIM ister (yerine yardımcı işçi açılır, iş sürer; takılana ek süre verilir),
+  // ek sürede kendine gelmezse işçi SONLANDIRILIR; takılmaya sebep olan araç ya da yöntem KARANTİNAYA alınır.
+  const TAKILMALAR = "cekirdek/takilmalar.json", KARANTINA_Y = "cekirdek/karantina.json";
+  const HIZ = { yavas: { butce: 400, ara: 2500 }, normal: { butce: 600, ara: 600 }, hizli: { butce: 1000, ara: 100 } };
+  let TAKILMA_MS = 20000, EK_SURE_MS = 30000;
+  const cekirdekSayisi = () => (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4;
+  const GUC = () => ({ dusuk: 1, orta: 2, yuksek: Math.max(2, Math.min(4, cekirdekSayisi() - 1)) });
+  const isciler = []; let isciNo = 0, isNo = 0;
+  let karantina = json(KARANTINA_Y, { araclar: [], yontemler: [] });
+  let anlikBellek = null, anlikAliniyor = null, sonIst = null;
+  function karantinaKaydet() { Depo.yaz(KARANTINA_Y, JSON.stringify(karantina)); }
+  function takilmaEkle(k) { const l = json(TAKILMALAR, []); l.unshift(Object.assign({ t: new Date().toISOString() }, k)); if (l.length > 50) l.length = 50; Depo.yaz(TAKILMALAR, JSON.stringify(l)); yay("isciler", isciOzet()); }
+  function isciOzet() {
+    return isciler.map(I => ({ ad: I.ad, durum: I.durum, yardimci: !!I.yardimciIcin, is: I.is ? { baslik: I.is.baslik, sure: Date.now() - I.is.bas, yer: I.yer, nabiz: Date.now() - I.sonNabiz } : null, tamam: I.tamam, kabul: I.kabul }));
+  }
+  function calismaIsciAc(ad) {
+    const I = { id: ++isciNo, ad: ad || ("İşçi " + isciNo), w: new Worker("zihin-isci.js"), bekleyen: new Map(), no: 0, durum: "açılıyor", base: null, yukT: 0, sonNabiz: Date.now(), yer: "", is: null, tamam: 0, kabul: 0 };
+    I.w.onmessage = e => {
+      const d = e.data;
+      if (d.nabiz) { I.sonNabiz = Date.now(); I.yer = d.yer; if (/^karantina: /.test(d.yer)) karantinayaAl("arac", d.yer.slice(11), "çok yavaş çalıştı"); if (I.durum === "yardım" && !I.yardimciIcin) { /* kendine geliyor */ } return; }
+      const b = I.bekleyen.get(d.no); if (b) { I.bekleyen.delete(d.no); b(d); }
+    };
+    I.w.onerror = e => { console.warn("çalışma işçisi hatası", e.message); };
+    I.istek = (tur, veri) => new Promise(coz => { const n = ++I.no; I.bekleyen.set(n, coz); I.sonNabiz = Date.now(); I.w.postMessage(Object.assign({ tur, no: n, is: I.is && I.is.id }, veri)); });
+    I.istek("rol", { rol: "calisma" });
+    isciler.push(I);
+    return I;
+  }
+  function isciKapat(I, neden) {
+    I.kapandi = true; try { I.w.terminate(); } catch (e) {}
+    for (const [, coz] of I.bekleyen) coz({ ok: false, sonlandi: true, hata: neden || "sonlandırıldı" });
+    I.bekleyen.clear();
+    const i = isciler.indexOf(I); if (i >= 0) isciler.splice(i, 1);
+    yay("isciler", isciOzet());
+  }
+  function karantinayaAl(tur, ad, neden) {
+    const l = tur === "arac" ? karantina.araclar : karantina.yontemler;
+    if (!ad || l.includes(ad)) return;
+    l.push(ad); karantinaKaydet();
+    gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: (tur === "arac" ? "Araç" : "Yöntem") + " karantinaya alındı: " + ad, ayrinti: neden + ". Bundan sonra kullanılmayacak; evrim isterse onu silip yerine daha iyisini yazabilir." });
+    if (tur === "arac") iste("karantina", { liste: [ad] }, 8000);
+  }
+  // Konuşma işçisinin anlık kopyası (çalışma işçileri bununla kurulur); zihin değişmediyse yeniden alınmaz
+  async function guncelAnlik() {
+    if (anlikAliniyor) return anlikAliniyor;
+    anlikAliniyor = (async () => {
+      const s = await iste("surumler", {}, 8000);
+      if (anlikBellek && s.ok && s.cevap.kod === anlikBellek.base.kod && Date.now() - anlikBellek.t < 60000) return anlikBellek;
+      const r = await iste("anlik", {}, 20000);
+      if (!r.ok) throw new Error(r.hata);
+      anlikBellek = Object.assign({ t: Date.now() }, r.cevap);
+      return anlikBellek;
+    })().finally(() => { anlikAliniyor = null; });
+    return anlikAliniyor;
+  }
+  async function isciYukle(I, a) {
+    I.durum = "zihni kopyalıyor"; I.is = { id: ++isNo, baslik: "zihnin kopyasını kuruyor", bas: Date.now() }; yay("isciler", isciOzet());
+    const r = await I.istek("yukle", { dosyalar: a.dosyalar, istatistik: sonIst || a.istatistik, base: a.base, karantina: karantina.araclar });
+    if (!r.ok) throw new Error(r.hata);
+    I.base = a.base; I.yukT = a.t;
+  }
+  const yontemYasak = () => karantina.yontemler;
+  async function isciDongusu(I) {
+    let bos = false;
+    while (!I.kapandi) {
       const h = HIZ[C.ayar.hiz] || HIZ.normal;
-      await bekle(beklemede ? 5000 : h.ara);
-      if (!C.ayar.evrim || mesgul || (typeof document !== "undefined" && document.hidden)) { C.durum.calisiyor = false; continue; }
-      C.durum.calisiyor = true;
-      let r;
-      try { r = await iste("evrim", { butce: h.butce }, 25000); } catch (e) { continue; }
-      if (!r.ok) {
-        if (r.zamanAsimi) {
-          // Takılan deneme zihne eklenmez, günlüğe de yazılmaz; yalnızca sayılır
-          const ist = json(IST, {}); ist.takilan = (ist.takilan || 0) + 1; Depo.yaz(IST, JSON.stringify(ist));
-          C.durum.son = "Bir deneme takıldı ve atıldı"; yay("durum", C.durum);
-          await zihinKurtar("deneme takıldı");
+      await bekle(bos ? 5000 : h.ara);
+      if (I.kapandi) return;
+      if (!C.ayar.evrim || (typeof document !== "undefined" && document.hidden) || !C.durum.hazir) { I.durum = "dinleniyor"; I.is = null; yay("isciler", isciOzet()); continue; }
+      try {
+        const a = await guncelAnlik();
+        if (!I.base || I.base.kod !== a.base.kod || I.yukT < a.t) await isciYukle(I, a);
+        if (I.kapandi) return;
+        I.durum = "çalışıyor"; I.is = { id: ++isNo, baslik: "gelişim önerisi arıyor", bas: Date.now() }; yay("isciler", isciOzet());
+        const r = await I.istek("teklif", { butce: h.butce, sinirsiz: true, istatistik: sonIst, karantina: karantina.araclar, yasakYontem: yontemYasak() });
+        if (I.kapandi && !r.ok) return;
+        if (!r.ok) { if (r.sonlandi) return; I.durum = "hata"; await bekle(2000); continue; }
+        let T = r.cevap;
+        I.is.baslik = T.p && T.p.baslik ? T.p.baslik : T.baslik || "öneri";
+        // Kabul kapısı (konuşma işçisinde); zihin bu arada değiştiyse öneri yeni haliyle yeniden sınanır
+        let u = await iste("teklifUygula", { teklif: T }, 20000);
+        for (let k = 0; k < 2 && u.ok && u.cevap.yenidenSina; k++) {
+          const a2 = await guncelAnlik(); await isciYukle(I, a2);
+          I.durum = "yeniden sınıyor"; yay("isciler", isciOzet());
+          const s2 = await I.istek("sina", { p: u.cevap.p, sinirsiz: true, karantina: karantina.araclar });
+          if (!s2.ok) break;
+          T = Object.assign({}, T, { p: u.cevap.p, hafizaFark: null }, s2.cevap);
+          u = await iste("teklifUygula", { teklif: T }, 20000);
         }
-        else if (zihinYok(r)) await zihinKurtar(r.hata);
-        await bekle(1000);
-        continue;
-      }
-      await evrimSonucu(r.cevap);
+        if (!u.ok) { if (u.zamanAsimi || zihinYok(u)) await zihinKurtar(u.hata); continue; }
+        if (u.cevap.istatistik) sonIst = u.cevap.istatistik;
+        if (u.cevap.sonuc && u.cevap.sonuc.kabul) { I.kabul++; anlikBellek = null; }
+        I.tamam++;
+        bos = !!(u.cevap.sonuc && u.cevap.sonuc.bekle);
+        await evrimSonucu(u.cevap);
+      } catch (e) { console.warn(e); await bekle(3000); }
+      finally { if (!I.kapandi) { I.durum = "boşta"; I.is = null; yay("isciler", isciOzet()); } }
     }
   }
+  // BEKÇİ: nabız denetimi
+  function bekci() {
+    const simdi = Date.now();
+    for (const I of isciler.slice()) {
+      if (!I.is || I.kapandi) continue;
+      const sessiz = simdi - I.sonNabiz;
+      if (I.durum !== "yardım" && sessiz > TAKILMA_MS) {
+        // 1) Yardım iste: yerine yardımcı işçi açılır, iş sürer; takılana ek süre
+        I.durum = "yardım"; I.yardimT = simdi; I.takildigiYer = I.yer;
+        const hedef = GUC()[C.ayar.guc] || GUC().orta;
+        if (isciler.length < hedef * 2) { const Y = calismaIsciAc(I.ad.replace(/ \(yardımcı\)$/, "") + " (yardımcı)"); Y.yardimciIcin = I.id; isciDongusu(Y); I.yardimci = Y; }
+        gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: I.ad + " takıldı, yardım istedi", ayrinti: "Son yeri: " + (I.yer || "bilinmiyor") + ". " + (I.yardimci ? "Yerine yardımcı işçi çalışmaya başladı; " : "") + "takılan işçiye " + Math.round(EK_SURE_MS / 1000) + " sn ek süre verildi." });
+        yay("isciler", isciOzet());
+      } else if (I.durum === "yardım") {
+        if (sessiz < 3000) {
+          // kendine geldi: yardımcıya gerek kalmadı
+          I.durum = "çalışıyor"; if (I.yardimci && !I.yardimci.kapandi) isciKapat(I.yardimci, "yardıma gerek kalmadı");
+          takilmaEkle({ isci: I.ad, yer: I.takildigiYer, sonuc: "kendine geldi" });
+        } else if (simdi - I.yardimT > EK_SURE_MS) {
+          // 2) Düzelmedi: sonlandır, sebebi karantinaya al, yardımcı yerini alır
+          const yer = I.takildigiYer || "";
+          isciKapat(I, "takıldı ve düzelmedi");
+          let sonuc = "sonlandırıldı";
+          let m;
+          // Suçlu yalnızca iki ayrı takılmada aynı yer görülürse karantinaya alınır (tek seferde masum bir aracı cezalandırmamak için)
+          if ((m = /^araç: (.+)$/.exec(yer)) && takilmaSayisi(yer) >= 1) { karantinayaAl("arac", m[1], "işçiyi iki kez takılttı"); sonuc += "; araç karantinada: " + m[1]; }
+          else if ((m = /^glia: (.+)$/.exec(yer)) && takilmaSayisi(yer) >= 1) { karantinayaAl("yontem", m[1].split(/[ :]/)[0], "iki kez takıldı"); sonuc += "; yöntem karantinada"; }
+          takilmaEkle({ isci: I.ad, yer, sonuc });
+          if (I.yardimci && !I.yardimci.kapandi) { I.yardimci.yardimciIcin = null; I.yardimci.ad = I.ad; }
+          gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: I.ad + " sonlandırıldı", ayrinti: "Yardıma rağmen " + Math.round((simdi - I.yardimT + TAKILMA_MS) / 1000) + " sn yanıt vermedi. Son yeri: " + (yer || "bilinmiyor") + ". İşini yardımcısı sürdürüyor." });
+        }
+      }
+    }
+    isciSayisiniAyarla();
+    yay("isciler", isciOzet());
+  }
+  const takilmaSayisi = yer => json(TAKILMALAR, []).filter(x => x.yer === yer).length;
+  function isciSayisiniAyarla() {
+    const hedef = GUC()[C.ayar.guc] || GUC().orta;
+    const calisan = isciler.filter(I => !I.kapandi && I.durum !== "yardım");
+    for (let i = calisan.length; i < hedef; i++) isciDongusu(calismaIsciAc());
+    const fazla = calisan.filter(I => !I.yardimciIcin).slice(hedef);
+    for (const I of fazla) if (!I.is || I.durum === "dinleniyor" || I.durum === "boşta") isciKapat(I, "çalışma gücü azaltıldı");
+  }
+  function evrimBaslat() { isciSayisiniAyarla(); setInterval(bekci, 2000); }
   async function evrimSonucu(c) {
     const s = c.sonuc, ist = json(IST, {});
-    beklemede = !!s.bekle;
     if (s.bekle) { C.durum.son = s.baslik; await yazilariUygula(c.yazilar); yay("durum", C.durum); return; }
     ist.adim = (ist.adim || 0) + 1; ist.glia = c.istatistik;
     C.durum.evrimAdim = ist.adim; C.durum.son = s.baslik ? (s.kabul ? "✓ " : "✗ ") + s.baslik + (s.kabul ? "" : s.sebep ? " — " + s.sebep : "") : C.durum.son;
@@ -442,7 +566,10 @@
   function ayarKaydet() { Depo.yaz(AYAR, JSON.stringify(C.ayar)); }
 
   Object.assign(C, {
-    _isciYenile: () => isciAc(), ozellikDene, ozellikEkle, eklediklerin,
+    _isciYenile: () => isciAc(), isciler: isciOzet, takilmalar: () => json(TAKILMALAR, []), karantina: () => karantina,
+    karantinadanCikar: ad => { karantina.araclar = karantina.araclar.filter(x => x !== ad); karantina.yontemler = karantina.yontemler.filter(x => x !== ad); karantinaKaydet(); for (const I of isciler) isciKapat(I, "karantina değişti"); anlikBellek = null; zihinYukle().then(() => isciSayisiniAyarla()); },
+    _bekciSure: (t, e) => { TAKILMA_MS = t; EK_SURE_MS = e; },
+    gucAyarla: g => { C.ayar.guc = g; ayarKaydet(); isciSayisiniAyarla(); }, cekirdekSayisi, GUC, ozellikDene, ozellikEkle, eklediklerin,
     hatirlatmalar, hatirlatIptal, dinle, seslendir, sesVar, dinlemeVar, oku, metinSil, harita, metinler, odevEkle, soruSil,
     baslat, cevapla, geriBildir, sohbetGecmisi, yedekAl, yedektenYukle, sifirla, surumeDon, ayarKaydet,
     bilgi: async () => { const r = await iste("bilgi", {}, 8000); return r.ok ? r.cevap : null; },

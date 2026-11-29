@@ -33,7 +33,10 @@ function cevapla(mesaj, secenek) {
   const eski = Z.H.durum.beklenti;
   Z.H.durum.beklenti = null;
   let s = adaylar[0];
-  if (s && adaylar[1] && s.guven - adaylar[1].guven < YAKIN_FARK && Z.sablon.itibar(adaylar[1].noron) > Z.sablon.itibar(s.noron)) s = adaylar[1];
+  // HAKEM (sistem/kurul.js): yetki kazandıysa adaylar arasından öğrendiğine göre seçer; yoksa eski kural
+  const hakemSecimi = Z.hakem && typeof Z.hakem.sec === "function" ? (() => { try { return Z.hakem.sec(adaylar, a); } catch (e) { return null; } })() : null;
+  if (hakemSecimi) s = hakemSecimi;
+  else if (s && adaylar[1] && s.guven - adaylar[1].guven < YAKIN_FARK && Z.sablon.itibar(adaylar[1].noron) > Z.sablon.itibar(s.noron)) s = adaylar[1];
   let sonuc;
   if (!s || s.guven < ESIK) {
     const sira = (Z.H.durum.anlamadim = ((Z.H.durum.anlamadim || 0) + 1)) % ANLAMADIM.length;
