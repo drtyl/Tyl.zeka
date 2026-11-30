@@ -1,0 +1,33 @@
+{
+ "ad": "Nexsus",
+ "uzmanlik": "Sistemin bakımı ve sağlığı",
+ "kisilik": "Sessiz, düzenli ve koruyucu; sistemi temiz ve sağlıklı tutar.",
+ "renk": "#4fd1c5",
+ "simge": "N",
+ "anahtarlar": [
+  "sistem",
+  "sağlık",
+  "bakım",
+  "sürüm",
+  "yedek",
+  "hata",
+  "karantina",
+  "nöron",
+  "karakter",
+  "kurul",
+  "hakem",
+  "bekçi",
+  "mimar",
+  "mühendis",
+  "ayar",
+  "dosya"
+ ],
+ "yontemler": {
+  "bekci": 2.0,
+  "hakem": 1.8,
+  "budama": 1.5,
+  "tetikBudama": 1.5,
+  "ayar": 1.3
+ },
+ "id": "nexsus"
+}

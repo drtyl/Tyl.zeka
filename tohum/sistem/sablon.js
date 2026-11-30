@@ -1,0 +1,86 @@
+// sistem/sablon.js — NÖRON ŞABLONU: bir nöronun yapısı.
+// Her nöron bu kalıptan geçer: ne alır (algı), nasıl karar verir (tetik), ne kadar emin olur (güven × itibar).
+// Zihin bu dosyayı değiştirirse bütün nöronlarının yapısı değişir. /*ayar*/ işaretli değerler evrimle ayarlanır.
+const TETIK_ORANI = /*ayar*/1;        // tetik köklerinin ne kadarı mesajda olmalı (1 = hepsi)
+const KOK_ILE_ESLE = /*ayar*/true;    // tetikleri kökle mi (kediler = kedi) yoksa tam kelimeyle mi eşleştir
+const ITIBAR_ETKISI = /*ayar*/1;      // beğeni/beğenmeme nöronun güvenini ne kadar etkiler
+const DONUSUM_GUVEN = /*ayar*/0.85;   // evrimle doğan dönüşüm nöronlarının güveni
+
+function itibar(ad) {
+  const t = (Z.H.itibar || {})[ad]; if (!t) return 1;
+  const ham = (t.iyi + 2) / (t.iyi + t.kotu + 2);
+  return Math.max(0.3, Math.min(1.2, 1 + (ham - 1) * ITIBAR_ETKISI + (t.iyi > t.kotu ? 0.1 : 0)));
+}
+function tetikOrani(a, tetik) {
+  if (!tetik || !tetik.length) return 0;
+  const set = new Set(KOK_ILE_ESLE ? a.kokler : a.kelimeler);
+  // tetik kök halinde saklanır; kök bulma her zaman aynı sonucu vermeyebilir ("ünitesi"→"ünite" ama "ünite"→"üni"), ikisine de bakılır
+  // ilk 4 harfi aynı olan uzun sözler de aynı sayılır (çoğulu / çoğul, kitabı / kitap)
+  const benzer = t => t.length >= 4 && Array.from(set).some(k => k.length >= 4 && k.slice(0, 4) === t.slice(0, 4));
+  let var_ = 0; for (const t of tetik) if (set.has(t) || (KOK_ILE_ESLE && (set.has(Z.dil.kok(t)) || benzer(t)))) var_++;
+  return var_ / tetik.length;
+}
+// Argüman çıkarıcılar: mesajın hangi parçası işlenecek
+const ARGUMANLAR = {
+  tumu: (a, kalan) => kalan.join(" "),
+  ilkKelime: (a, kalan) => kalan[0],
+  sonKelime: (a, kalan) => kalan[kalan.length - 1],
+  enUzunKelime: (a, kalan) => kalan.slice().sort((x, y) => y.length - x.length)[0],
+  tirnakIci: a => { const m = /["“'‘]([^"”'’]+)["”'’]/.exec(a.ham); return m ? m[1] : undefined; },
+  ilkSayi: a => a.sayilar[0],
+  sonSayi: a => a.sayilar[a.sayilar.length - 1],
+  ikiSayi: a => a.sayilar.length >= 2 ? [a.sayilar[0], a.sayilar[1]] : undefined,
+  sayiListesi: a => a.sayilar.length >= 2 ? a.sayilar.slice() : undefined,
+  kelimeListesi: (a, kalan) => kalan.length >= 2 ? kalan.slice() : undefined
+};
+function kalanKelimeler(a, tetik) {
+  const t = new Set((tetik || []).flatMap(x => [x, Z.dil.kok(x)]));
+  return a.ham.split(/\s+/).map(k => k.replace(/[.,!?;:]+$/g, "")).filter(k => k && !t.has(Z.dil.kok(Z.dil.kelimeler(k)[0] || k)) && !/^-?\d+([.,]\d+)?$/.test(k));
+}
+function aracCalistir(zincir, girdi) {
+  let v = girdi;
+  if (!zincir.length) return Array.isArray(v) ? undefined : v;
+  for (const ad of zincir) {
+    const f = Z.araclar[ad]; if (!f) return undefined;
+    if (f.length === 2) { if (!(Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number")) return undefined; v = f(v[0], v[1]); }
+    else if (f.length > 2) return undefined;
+    else v = f(Array.isArray(v) ? v.slice() : v);
+    if (v === undefined || (typeof v === "number" && !isFinite(v))) return undefined;
+  }
+  return v;
+}
+// Yapı türleri: "kod" (kendi calis fonksiyonu olan), "donusum" (tetik + argüman + araç zinciri)
+const YAPILAR = {
+  donusum(n) {
+    return function (a) {
+      if (tetikOrani(a, n.tetik) < TETIK_ORANI) return null;
+      const g = ARGUMANLAR[n.arguman] ? ARGUMANLAR[n.arguman](a, kalanKelimeler(a, n.tetik)) : undefined;
+      if (g === undefined || g === "") return null;
+      const v = aracCalistir(n.arac, g);
+      const s = Z.dil.yaz(v);
+      if (s === "") return null;
+      return { cevap: (n.onEk || "") + s + (n.sonEk || ""), guven: n.guven || DONUSUM_GUVEN };
+    };
+  }
+};
+Z.sablon = {
+  TETIK_ORANI, KOK_ILE_ESLE, DONUSUM_GUVEN, ARGUMANLAR, YAPILAR, tetikOrani, kalanKelimeler, aracCalistir, itibar,
+  sar(n) {
+    const calis = n.calis || (YAPILAR[n.yapi] ? YAPILAR[n.yapi](n) : null);
+    if (!calis) throw new Error(n.ad + ": çalışma biçimi yok");
+    // hangi dosyadan geldi, hangi karakterin klasöründe (karakterler/<id>/...)
+    const dosya = Z._dosya || null, km = /^karakterler\/([a-z0-9-]+)\//.exec(dosya || "");
+    const sarili = Object.assign({}, n, { dosya, karakter: km ? km[1] : (n.karakter || null),
+      calis(a) {
+        let r; try { r = calis.call(sarili, a, Z); } catch (e) { return null; }
+        if (!r || n.tur !== "cevap") return r;
+        if (typeof r.cevap !== "string" || !r.cevap.trim()) return null;
+        r.guven = Math.max(0, Math.min(1, (r.guven || 0.5) * itibar(n.ad)));
+        return r;
+      }
+    });
+    Z.noronlar.push(sarili);
+    return sarili;
+  }
+};
+Z.noron = n => Z.sablon.sar(n);
