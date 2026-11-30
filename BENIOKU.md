@@ -50,6 +50,32 @@ Bütün karakterler ortak araçları ve sistemin düşünme yöntemlerini kullan
 - **Harita:** kavram haritası.
 - Kalıpla (kodsuz) ekleme kaldırıldı: bir şey öğretmek için sohbette ✎ kullan ya da ödev ver.
 
+### Mesajla öğretme (sürüm 9)
+Sohbette düz yazarak öğretirsin: **"günaydın çoğulu günaydınlar"**, "kalem tersi melak", "18in 2de 1i 9", "12nin 3 katı 36", "kalemin hecesi ka-lem" (ya da "X çoğulu = Y").
+- Karakter örnekten **kuralı** çıkarır: hangi araç (ya da art arda iki araç, ya da kesir hesabı) bu sonucu veriyor? Bulursa hepsine uygular: "çiçek çoğulu" → çiçekler, "40ın 4te 1i" → 10. Ezber değil.
+- Kurala uymayan örnek istisna olarak hatırlanır. Kural bulunamazsa ("annemin adı Ayşe") örneği hatırlar, 1–2 örnek daha ister.
+- Öğrettiğin her örnek sorun listesine eklenir; sonradan bozulmaz.
+- Sayı işi Atlas'a, kelime işi Luna'ya düşer.
+- Selam becerisi artık yalnızca mesaj gerçekten bir selamsa cevap verir ("günaydın çoğulu" selam sayılmaz).
+
+### Groq öğretmen (sürüm 10)
+Ayarlar → **Groq öğretmen**: anahtarını (console.groq.com'dan, `gsk_…`) gir, "Listele" ile modelleri gör (varsayılan `openai/gpt-oss-120b`), kutuyu aç.
+- **Boştayken:** Karakter Groq'a "nasıl gelişebilirim?" diye sorar. Groq onun uzmanlığına göre yeni bir beceri ve 3–6 örnek yazar.
+- **Takılınca:** 25 başarısız denemede, yardım istenirken sorun Groq'a da gider. Aynı sorun yarım saatte bir kez sorulur.
+- **Nöron yapısı:** Altı istekte bir, sistem dosyalarından biri (şablon, beyin, lonca, okuma, anlam, yenilik, dil) iyileştirilmek üzere gönderilir. Ayarlardan kapatılabilir.
+- **Sınav kapısı:** Groq'un yazdığı her şey sınavdan geçer. Hiçbir çözülmüş sorunu bozmamalı ve bütün örneklerini doğru cevaplamalı. Yapı değişikliği ayrıca ya yeni bir sorun çözmeli ya da dosyayı belirgin şekilde kısaltmalı.
+- **Reddedilen öneri:** Neden reddedildiği Groq'a bir kez geri yazılır, düzeltmesi istenir. Sonraki istekte de hatırlatılır.
+- **Kabul edilen öneri:** `g-` ile başlayan dosya olur (◆). Karakter becerisiyse `karakterler/<ad>/beceriler/`, ortak araçsa `araclar/` içine yazılır. Örnekleri sorun listesine "Groq'un örneği" olarak girer. Masada duyurulur ("Groq'tan yeni bir şey öğrendim…"). İnternet olmadan da çalışır.
+- **Groq'un dokunamadığı yerler:** Çekirdek, sınav soruları, karakter kimlikleri, senin `k-` dosyaların, Hakem'in ağırlıkları. Ağ, zamanlayıcı ve `eval` kullanan kod reddedilir.
+- **Anahtar:** Yalnızca bu telefonda (`cekirdek/groq.json`) durur. Yedeğe, koda ve depoya girmez. Groq'a sohbet geçmişin ve Sen sayfan gitmez; yalnızca karakterin dosyaları, araç listesi ve sorunlar gider. Ödev ve geri bildirimlerine hasta bilgisi yazma, çünkü sorunlar Groq'a gidebilir.
+- **Sınırlar:** Dakikada ve günde en çok kaç istek atılacağını ayarlarsın (varsayılan dakikada 2, günde 300). Groq'un ücretsiz sınırı dolarsa bekler.
+- Karakter sayfasındaki **◆ Groq'tan öğren** düğmesi o karaktere hemen bir şey öğretir.
+
+### Takılan sorunlar ve doğru karakter (sürüm 10)
+- Sahibi ve yardımcısı 25'er denemede ilerleyemezse sorun **kenara** alınır (bırakılmaz). Karakter başka sorunlara geçer. Yeni bir şey öğrenilince ve en az 10 dakika geçince kenardaki sorun yeniden denenir. Başka iş yoksa yarım saat sonra yine verilir.
+- Uzmanlık sözü bulunmayan sorun içeriğine göre dağıtılır: sayı → Atlas, kelime işi → Luna, kod → Carbon, tıp → Medica, hatırlatma → Leon, gerisi → Mira.
+- Bir sorun üzerinde çalışırken merak kullanılmaz; "carp 35 61" gibi kendine ödevler yalnızca boştayken üretilir.
+
 ### Sen
 Adın, ilgi alanların, sevdiklerin, beğendiklerin ve kendin hakkında yazdıkların düzenlenebilir. Sık kullandığın kelimeler kendiliğinden öğrenilir; istemediğini gizleyebilirsin.
 

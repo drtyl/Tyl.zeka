@@ -70,7 +70,8 @@ Z.glia.yontemEkle("merak", o => yeniBeceri(o) || { bos: true, baslik: "Merak ede
 function merakSorusu() {
   const S = Y(), B = Z.H.bilgiler || {};
   const tetik = new Set(); for (const n of Z.noronlar) for (const t of (Array.isArray(n.tetik) ? n.tetik : [])) tetik.add(t);
-  const bilinen = w => { const k = Z.dil.kok(w); return B[k] || tetik.has(k) || (Z.dil.TEMEL_SOZLUK || []).includes(k) || Object.keys(Z.araclar).some(a => a.toLocaleLowerCase("tr").includes(k)); };
+  const iliski = new Set(); for (const k in (Z.H.iliskiler || {})) { for (const p of k.split(" ")) iliski.add(p); for (const o of Z.H.iliskiler[k].ornekler || []) iliski.add(String(o[0])); }   // öğretilen ilişki sözleri (çoğulu, tersi) zaten biliniyor
+  const bilinen = w => { const k = Z.dil.kok(w); return iliski.has(w) || B[k] || tetik.has(k) || (Z.dil.TEMEL_SOZLUK || []).includes(k) || Object.keys(Z.araclar).some(a => a.toLocaleLowerCase("tr").includes(k)); };
   const kel = Object.entries((Z.H.kisi && Z.H.kisi.kelimeler) || {}).filter(([w, n]) => n >= 2 && w.length >= 4 && /^[a-zçğıöşü]+$/.test(w) && !S.sorulan.includes(w) && !bilinen(w)).sort((a, b) => b[1] - a[1]);
   if (kel.length) { const w = kel[0][0]; S.sorulan.push(w); return { soru: "🤔 Merak ettim: sık yazdığın \"" + w + "\" ne demek? Bir cümleyle anlatır mısın?", beklenti: { tur: "tanim", kavram: w, kalan: 1 } }; }
   return null;

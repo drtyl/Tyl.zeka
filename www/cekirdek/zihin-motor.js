@@ -4,7 +4,7 @@
 // Hem uygulamanın işçisinde (zihin-isci.js) hem de bilgisayardaki testlerde (Node) çalışır.
 (function (kok) {
   const HAFIZA = { kaliplar: "hafiza/kaliplar.json", bilgiler: "hafiza/bilgiler.json", notlar: "hafiza/notlar.json", itibar: "hafiza/itibar.json",
-    sozluk: "hafiza/sozluk.json", durum: "hafiza/durum.json", kisi: "kisi/kullanici.json", metinler: "hafiza/metinler.json" };
+    sozluk: "hafiza/sozluk.json", durum: "hafiza/durum.json", kisi: "kisi/kullanici.json", metinler: "hafiza/metinler.json", iliskiler: "hafiza/iliskiler.json" };
   const SINAV = "sinav/sorular.json";
   const DEGISKEN_NORONLAR = ["zaman", "kendim", "seniTaniyorum", "notlar", "halin"];
   const YAZILABILIR = /^((noronlar|araclar|sistem)\/[\w\-.]+(\/[\w\-.]+)?|karakterler\/[a-z0-9-]+\/(beceriler|gelisim)\/[\w\-.]+)\.js$/;
@@ -35,7 +35,7 @@
     const H = {};
     for (const k in HAFIZA) { try { H[k] = JSON.parse(dosyalar[HAFIZA[k]] || "null"); } catch (e) { H[k] = null; } }
     H.kaliplar = H.kaliplar || []; H.bilgiler = H.bilgiler || {}; H.notlar = H.notlar || []; H.itibar = H.itibar || {};
-    H.sozluk = H.sozluk || {}; H.durum = H.durum || {}; H.kisi = H.kisi || {}; H.metinler = H.metinler || [];
+    H.sozluk = H.sozluk || {}; H.iliskiler = H.iliskiler || {}; H.durum = H.durum || {}; H.kisi = H.kisi || {}; H.metinler = H.metinler || [];
     H.karakterler = {};
     for (const y in dosyalar) { const m = KARAKTER_VERI.exec(y); if (!m) continue; let v = null; try { v = JSON.parse(dosyalar[y]); } catch (e) {} (H.karakterler[m[1]] = H.karakterler[m[1]] || {})[m[2]] = v || {}; }
     for (const id in H.karakterler) { const k = H.karakterler[id]; k.kimlik = k.kimlik || { id, ad: id }; k.uyeler = k.uyeler || { noronlar: [] }; k.uyeler.noronlar = k.uyeler.noronlar || []; k.hafiza = k.hafiza || {}; k.baglantilar = k.baglantilar || {}; }
@@ -183,10 +183,13 @@
     function hazir() { if (!Z || !H) throw new Error("zihin yüklenmedi"); }
     function cevapla(mesaj, zaman, karakter) {
       hazir();
-      Z.H = H; Z.durum = durumNesnesi();
+      Z.H = H; Z.durum = durumNesnesi(); Z.bekleyenOdevler = [];
       const r = Z.beyin.cevapla(mesaj, { zaman: zaman || new Date().toISOString(), karakter: karakter || null });
       surum++;
-      return { sonuc: r, yazilar: hafizaYazilari() };
+      // mesajla öğretilen örnekler (ör. "günaydın çoğulu günaydınlar") sorun olarak eklenir, böylece bozulmaz
+      const od = Z.bekleyenOdevler.splice(0), ek = {};
+      if (od.length) { try { const o = odevEkle(od); Object.assign(ek, o.yazilar); r.odev = o.sonuc; } catch (e) {} Z.H = H; }
+      return { sonuc: r, yazilar: Object.assign(hafizaYazilari(), ek) };
     }
     let idSayac = 0;
     const yeniId = on => { let id; do { id = on + Date.now().toString(36) + (idSayac++).toString(36); } while (sorular.some(q => q.id === id)); return id; };
@@ -390,8 +393,23 @@
     const uzmanlik = (id, metin) => (Z.lonca && Z.lonca.uzmanlik) ? Z.lonca.uzmanlik(id, metin) : 0;
     const enUygun = (metin, haric, varsayilan) => {
       let en = null, ep = 0; for (const id in H.karakterler) { if ((haric || []).includes(id)) continue; const p = uzmanlik(id, metin); if (p > ep) { ep = p; en = id; } }
-      return en || (H.karakterler[varsayilan] ? varsayilan : Object.keys(H.karakterler).find(x => !(haric || []).includes(x)) || null);
+      if (en) return en;
+      if (varsayilan === "icerik") return icerikKarakter(metin, haric);
+      return H.karakterler[varsayilan] && !(haric || []).includes(varsayilan) ? varsayilan : icerikKarakter(metin, haric);
     };
+    // Uzmanlık sözü bulunmayan sorunda içeriğe bakılır: sayı → Atlas, kelime işi → Luna, kod → Carbon, tıp → Medica, gerisi Mira
+    const ICERIK = [
+      [/^(propofol|doz|dozu|mg|mcg|ilaç|ilacı|hasta|hastanın|anestezi|entübasyon|tansiyon|nabız|kilo)$/, "medica"],
+      [/^(kod|kodu|fonksiyon|javascript|dizi|döngü|değişken)$/, "carbon"],
+      [/^(\d.*|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yüz|bin|kere|artı|eksi|çarpı|bölü|kaç|yarısı|çeyreği|katı|toplamı|sayı|sayısı|sayısının)$/, "atlas"],
+      [/^(kelime|harf|hece|çoğul|tekil|ters|anlam|cümle|büyük|küçük).*$/, "luna"],
+      [/^(hatırlat.*|saat|yarın|bugün|not)$/, "leon"]
+    ];
+    function icerikKarakter(metin, haric) {
+      const w = String(metin || "").toLocaleLowerCase("tr").split(/[^a-zçğıöşü0-9]+/).filter(Boolean);
+      const sira = ICERIK.filter(([r]) => w.some(x => r.test(x))).map(x => x[1]).concat(["mira", "orion", "luna", "atlas"]);
+      return sira.find(k => H.karakterler[k] && !(haric || []).includes(k)) || Object.keys(H.karakterler).find(x => !(haric || []).includes(x)) || null;
+    }
     function yenidenKur() { Z = zihinKur(kodlar(), H); surum++; kodSurum++; Z.durum = durumNesnesi(); }
     // Sahipsiz (ortak havuzdaki) evrim dosyalarını uzmanlığına en uygun karakterin klasörüne taşır; senin k- nöronlarını üyelikle bağlar
     function yerlestir() {
@@ -465,15 +483,17 @@
       return { sonuc: { ok: true }, yazilar: hafizaYazilari() };
     }
     // Sıradaki iş: çözülmeyi bekleyen bir sorun ve onu en iyi çözebilecek karakter (ya da soru yoksa boşta yapılacak iş)
-    function isOner(mesgulSorunlar, mesgulKarakterler, sira) {
+    // kenar: karakterin ilerleyemeyip kenara aldığı sorunlar; başka iş varken verilmez, iş kalmayınca yine verilir
+    function isOner(mesgulSorunlar, mesgulKarakterler, sira, kenar) {
       hazir(); Z.H = H;
+      if (kenar && kenar.length) { const r = isOner((mesgulSorunlar || []).concat(kenar), mesgulKarakterler, sira); if (!r.bosta) return r; }
       const t = tabanSinav(), birakilan = new Set(H.durum.birakilan || []), mesgul = new Set(mesgulSorunlar || []);
       const once = q => ({ "senin ödevin": 0, "düzeltme": 1, "beğenmeme": 2, "hedef": 3, "temel": 3, "ödev": 4 }[q.kaynak] !== undefined ? { "senin ödevin": 0, "düzeltme": 1, "beğenmeme": 2, "hedef": 3, "temel": 3, "ödev": 4 }[q.kaynak] : 3);
       const bekleyen = sorular.filter(q => !t.gecen.has(q.id) && !birakilan.has(q.id) && !mesgul.has(q.id)).sort((a, b) => once(a) - once(b));
       const q = bekleyen[0];
       if (q) {
         const mesaj = q.adimlar[q.adimlar.length - 1][0], cevap = q.adimlar[q.adimlar.length - 1][1] || "";
-        const k = enUygun(mesaj + " " + cevap, mesgulKarakterler || [], "nova");
+        const k = enUygun(mesaj + " " + cevap, mesgulKarakterler || [], "icerik");
         return { sorun: { id: q.id, mesaj, beklenen: cevap, kendi: q.kaynak === "ödev" }, karakter: k };
       }
       const bosta = ["nova", "nexsus", "orion", "carbon"].filter(x => H.karakterler[x] && !(mesgulKarakterler || []).includes(x));
@@ -569,9 +589,19 @@
     function harita() { hazir(); Z.H = H; return Z.okuma ? Z.okuma.harita() : { dugumler: [], baglar: [] }; }
     // ---------- SENİN EKLEDİKLERİN: önce dene (sınav kapısı), sonra ekle ----------
     const KULLANICI = /^((noronlar\/cevap|noronlar\/algi|araclar|sistem)\/k-[a-z0-9\-]+|karakterler\/[a-z0-9-]+\/(beceriler|gelisim)\/k-[a-z0-9\-]+)\.js$/;
-    function dene(degisiklik, ornekler) {
+    // Groq öğretmenin yazabileceği yerler: karakter becerisi/düşünmesi (g-…), ortak araç (g-…) ve nöron yapısı (sistem/, var olan dosyalar).
+    // Çekirdek, sınav, kimlik ve senin k- dosyaların dışarıda kalır.
+    const GROQ = /^(araclar\/g-[a-z0-9\-]+|karakterler\/[a-z0-9-]+\/(beceriler|gelisim)\/g-[a-z0-9\-]+|sistem\/[a-z0-9\-]+)\.js$/;
+    function izinli(y, izin) {
+      if (izin !== "groq") return KULLANICI.test(y);
+      if (!GROQ.test(y) || /\/k-/.test(y) || y === "sistem/kurul-agirlik.js") return false;
+      if (y.startsWith("sistem/") && !(y in D)) return false;                 // yeni sistem dosyası değil, var olanı değiştirir
+      const m = /^karakterler\/([a-z0-9-]+)\//.exec(y); if (m && !H.karakterler[m[1]]) return false;
+      return true;
+    }
+    function dene(degisiklik, ornekler, izin) {
       hazir();
-      for (const y in degisiklik) if (!KULLANICI.test(y)) throw new Error(y + ": yalnızca senin dosyaların (k-…) eklenip silinebilir");
+      for (const y in degisiklik) if (!izinli(y, izin)) throw new Error(y + (izin === "groq" ? ": Groq buraya yazamaz" : ": yalnızca senin dosyaların (k-…) eklenip silinebilir"));
       const t = tabanSinav(), yeni = kodlar();
       for (const y in degisiklik) { if (degisiklik[y] === null) delete yeni[y]; else yeni[y] = degisiklik[y]; }
       let c;
@@ -584,17 +614,18 @@
         let r; try { r = c.Z.beyin.cevapla(x.mesaj, { sinav: true }); } catch (e) { r = { cevap: "hata: " + e.message }; }
         return { mesaj: x.mesaj, beklenen: x.beklenen || "", cevap: r.cevap, noron: r.noron, gecti: x.beklenen ? uyuyor(r.cevap, x.beklenen) : !r.anlamadi };
       });
-      return { ok: !hatalar.length && !bozulan.length && sonuc.every(x => x.gecti), hatalar, bozulan, ornekler: sonuc, gecen: c.gecen.size, toplam: c.toplam };
+      const boyutFarki = Object.keys(degisiklik).reduce((t, y) => t + (degisiklik[y] === null ? 0 : degisiklik[y].length) - (D[y] ? D[y].length : 0), 0);
+      return { ok: !hatalar.length && !bozulan.length && sonuc.every(x => x.gecti), hatalar, bozulan, ornekler: sonuc, gecen: c.gecen.size, onceGecen: t.gecen.size, toplam: c.toplam, boyutFarki };
     }
-    function ekle(degisiklik, ornekler, zorla) {
-      const r = dene(degisiklik, ornekler);
+    function ekle(degisiklik, ornekler, zorla, izin) {
+      const r = dene(degisiklik, ornekler, izin);
       if (!r.ok && !zorla) return { sonuc: r, yazilar: {} };
       if (r.hatalar.length) return { sonuc: r, yazilar: {} };
       const yazilar = {};
       for (const y in degisiklik) { if (degisiklik[y] === null) delete D[y]; else D[y] = degisiklik[y]; yazilar[y] = degisiklik[y]; }
       sorular = sorular.filter(q => !(q.dosya && degisiklik[q.dosya] === null));
       const dosya = Object.keys(degisiklik).find(y => degisiklik[y] !== null);
-      for (const x of ornekler || []) if (x && x.mesaj && x.beklenen && dosya) sorular.push({ id: yeniId("s"), kaynak: "senin", dosya, adimlar: [[x.mesaj, x.beklenen]] });
+      for (const x of ornekler || []) if (x && x.mesaj && x.beklenen && dosya) sorular.push({ id: yeniId("s"), kaynak: izin === "groq" ? "groq" : "senin", dosya, adimlar: [[x.mesaj, x.beklenen]] });
       yazilar[SINAV] = sinavKaydet();
       Z = zihinKur(kodlar(), H); surum++; kodSurum++; tabanSinav();
       r.noronSayisi = Z.noronlar.length; r.aracSayisi = Object.keys(Z.araclar).length; r.sinav = durumNesnesi().sinav; r.eklendi = true;

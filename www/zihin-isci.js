@@ -33,7 +33,7 @@ onmessage = function (e) {
     else if (d.tur === "noronVer") cevap = motor.noronVer(d.ad, d.kid);
     else if (d.tur === "geriYukle") cevap = motor.geriYukle(d.degisiklik);
     else if (d.tur === "sorunBirak") cevap = motor.sorunBirak(d.id, d.birak);
-    else if (d.tur === "isOner") cevap = motor.isOner(d.mesgulSorunlar, d.mesgulKarakterler, d.sira);
+    else if (d.tur === "isOner") cevap = motor.isOner(d.mesgulSorunlar, d.mesgulKarakterler, d.sira, d.kenar);
     else if (d.tur === "yardimciOner") cevap = motor.yardimciOner(d.sorunId, d.sahip, d.haric);
     else if (d.tur === "baglantiGuncelle") cevap = motor.baglantiGuncelle(d.a, d.b, d.delta);
     else if (d.tur === "kisiGuncelle") cevap = motor.kisiGuncelle(d.alanlar);
@@ -41,8 +41,8 @@ onmessage = function (e) {
     else if (d.tur === "odevEkle") cevap = motor.odevEkle(d.liste);
     else if (d.tur === "soruSil") cevap = motor.soruSil(d.id);
     else if (d.tur === "harita") cevap = motor.harita();
-    else if (d.tur === "dene") cevap = motor.dene(d.degisiklik, d.ornekler);
-    else if (d.tur === "ekle") cevap = motor.ekle(d.degisiklik, d.ornekler, d.zorla);
+    else if (d.tur === "dene") cevap = motor.dene(d.degisiklik, d.ornekler, d.izin);
+    else if (d.tur === "ekle") cevap = motor.ekle(d.degisiklik, d.ornekler, d.zorla, d.izin);
     else throw new Error("bilinmeyen istek: " + d.tur);
     if (rol === "calisma") cevap = Object.assign({}, cevap, { _karantina: Array.from(ZihinMotor.KARANTINA) });
     postMessage({ no: d.no, ok: true, cevap });

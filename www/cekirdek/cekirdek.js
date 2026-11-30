@@ -2,7 +2,7 @@
 // Görevleri: zihni dosyalarından başlatmak, işçiyle konuşmak, kendini geliştirmesini sürdürmek,
 // her değişikliği kaydetmek (gelişim günlüğü), sürüm tutmak, bozulursa geri dönmek (güvenli açılış) ve yedek almak.
 (function (kok) {
-  const TOHUM_SURUM = 8;
+  const TOHUM_SURUM = 10;
   const Z_ON = "zihin/", GUNLUK = "cekirdek/gunluk.json", IST = "cekirdek/istatistik.json", SURUMLER = "cekirdek/surumler.json", ACILIS = "cekirdek/acilis.json", AYAR = "cekirdek/ayarlar.json";
   const json = (y, varsayilan) => { try { const s = Depo.oku(y); return s ? JSON.parse(s) : varsayilan; } catch (e) { return varsayilan; } };
   const bekle = ms => new Promise(r => setTimeout(r, ms));
@@ -240,6 +240,7 @@
       }
       await yazilariUygula(r.cevap.yazilar);
       const s = r.cevap.sonuc;
+      if (s.odev && (s.odev.eklenen.length || s.odev.cozuyor.length)) { anlikBellek = null; durumTazele(); }   // mesajla öğretilen örnek sorun oldu
       const id = "m" + Date.now().toString(36), t = () => new Date().toISOString();
       sohbetEkle({ id: id + "s", kanal, kim: "sen", metin: mesaj, t: zaman });
       const mesajlar = [];
@@ -302,12 +303,29 @@
   const kAd = id => ((C.durum.karakterler || []).find(k => k.id === id) || {}).ad || id;
   function islerKaydet() { Depo.yaz(ISLER, JSON.stringify(isciler.filter(I => I.atama && !I.yardimciIcin).map(I => I.atama))); }
   let bekleyenAtamalar = null, bostaSira = 0;
+  const KENAR = "cekirdek/kenar.json"; let kenar = null;
+  function kenarKaydet() { Depo.yaz(KENAR, JSON.stringify(kenar)); }
+  function kenaraAl(A) {
+    kenar[A.sorun.id] = { t: Date.now(), kod: anlikBellek ? anlikBellek.base.kod : null, karakter: A.karakter, mesaj: A.sorun.mesaj, beklenen: A.sorun.beklenen };
+    kenarKaydet();
+    masaYaz(A.karakter, "“" + kisalt(A.sorun.mesaj, 60) + "” sorununu şimdilik kenara aldım; yeni bir şey öğrenince döneceğim.", { tur: "is" });
+    if (groqHazir()) groqKuyruk({ tur: "sorun", karakter: A.karakter, sorun: A.sorun });   // yarım saat içinde sorulduysa yeniden sorulmaz
+  }
   async function isAta(I) {
     if (bekleyenAtamalar === null) bekleyenAtamalar = json(ISLER, []).filter(a => a && a.karakter);
+    if (kenar === null) kenar = json(KENAR, {});
     const mesgulS = isciler.filter(x => x !== I && x.atama && x.atama.sorun).map(x => x.atama.sorun.id);
     const mesgulK = isciler.filter(x => x !== I && x.atama).map(x => x.atama.karakter);
     while (bekleyenAtamalar.length) { const a = bekleyenAtamalar.shift(); if (!a.sorun || !mesgulS.includes(a.sorun.id)) return a; }
-    const r = await iste("isOner", { mesgulSorunlar: mesgulS, mesgulKarakterler: mesgulK, sira: bostaSira++ }, 15000);
+    // kenara alınan sorunlar: yeni bir şey öğrenildiyse (kod değiştiyse) ve 10 dk geçtiyse yeniden denenir;
+    // 30 dk dolmadan hiç verilmez; sonra ancak başka iş yoksa verilir
+    const kod = anlikBellek ? anlikBellek.base.kod : null, simdi = Date.now(), sert = [], yumusak = [];
+    for (const id in kenar) {
+      const k = kenar[id], yas = simdi - k.t;
+      if (k.kod !== kod && kod !== null && yas > 600000) { delete kenar[id]; kenarKaydet(); continue; }
+      (yas < 1800000 ? sert : yumusak).push(id);
+    }
+    const r = await iste("isOner", { mesgulSorunlar: mesgulS.concat(sert), mesgulKarakterler: mesgulK, sira: bostaSira++, kenar: yumusak }, 15000);
     if (!r.ok || !r.cevap || !r.cevap.karakter) return null;
     const o = r.cevap, a = { karakter: o.karakter, sorun: o.sorun || null, bosta: !!o.bosta, bas: new Date().toISOString(), deneme: 0, basarisiz: 0, yardimci: null, yardimciBasarisiz: 0, yardimEden: [] };
     // (masayı kalabalık etmemek için "alıyorum" yazılmaz; işler Gelişim sayfasında görünür)
@@ -315,9 +333,10 @@
   }
   async function isSonucu(I, A, T, u) {
     const s = u.sonuc || {};
-    if (A.bosta) { A.deneme++; A.son = s.baslik || ""; if (A.deneme >= 5) I.atama = null; return; }
+    if (A.bosta) { A.deneme++; A.son = s.baslik || ""; if (A.deneme === 1) groqBosta(A.karakter); if (A.deneme >= 5) I.atama = null; return; }
     const cozuldu = s.odakCozuldu || T.odakCozuldu;
     if (cozuldu || T.odakYok || s.odakYok) {
+      if (kenar && kenar[A.sorun.id]) { delete kenar[A.sorun.id]; kenarKaydet(); }
       if (cozuldu) {
         const yardimla = A.yardimci && T.karakter === A.yardimci && s.kabul;
         if (yardimla) {
@@ -335,14 +354,17 @@
     if (!A.yardimci && A.basarisiz >= YARDIM_ESIGI) {
       const r = await iste("yardimciOner", { sorunId: A.sorun.id, sahip: A.karakter, haric: A.yardimEden || [] }, 8000);
       const y = r.ok ? r.cevap : null;
-      masaYaz(A.karakter, "“" + kisalt(A.sorun.mesaj, 60) + "” sorununda takıldım. Yardım edebilecek var mı?", { tur: "yardim" });
+      masaYaz(A.karakter, "“" + kisalt(A.sorun.mesaj, 60) + "” sorununda takıldım. Yardım edebilecek var mı?" + (groqHazir() ? " Groq'a da soruyorum." : ""), { tur: "yardim" });
+      if (groqHazir()) groqKuyruk({ tur: "sorun", karakter: A.karakter, sorun: A.sorun });
       if (y) { A.yardimci = y; A.yardimciBasarisiz = 0; masaYaz(y, "Ben bakayım " + kAd(A.karakter) + ".", { tur: "yardim", yanitlanan: A.karakter }); }
       A.basarisiz = 0;
     }
     // Yardımcı da çözemedi: teşekkür edip ayrılır; sorun sahibinde kalır, sonra başka biri yardıma gelebilir
     if (A.yardimci && A.yardimciBasarisiz >= YARDIM_ESIGI) {
-      masaYaz(A.yardimci, "Ben de çözemedim, kusura bakma " + kAd(A.karakter) + ". Sende kalsın.", { tur: "yardim", yanitlanan: A.karakter });
+      masaYaz(A.yardimci, "Ben de çözemedim, kusura bakma " + kAd(A.karakter) + ".", { tur: "yardim", yanitlanan: A.karakter });
       A.yardimEden = (A.yardimEden || []).concat([A.yardimci]).slice(-8); A.yardimci = null; A.yardimciBasarisiz = 0;
+      // sahibi ve yardımcısı ilerleyemedi: sorun bırakılmaz, kenara alınır; karakter başka işlere geçer
+      kenaraAl(A); for (const x of isciler) if (x.atama === A) x.atama = null; I.atama = null; islerKaydet(); return;
     }
     islerKaydet();
   }
@@ -699,6 +721,219 @@
   async function harita() { const r = await iste("harita", {}, 10000); return r.ok ? r.cevap : { dugumler: [], baglar: [] }; }
   const metinler = () => json(Z_ON + "hafiza/metinler.json", []);
 
+  // ---------- GROQ ÖĞRETMEN ----------
+  // Karakterler takılınca ya da boştayken Groq'a "nasıl gelişebilirim?" diye sorar; Groq yeni beceri, araç ya da daha iyi bir
+  // nöron yapısı yazar. Yazdığı her şey sınav kapısından geçer: hiçbir çözülmüş sorunu bozmamalı ve yeni bir şey çözmeli
+  // (yapı değişikliğinde: yeni bir şey çözmeli ya da daha sade olmalı). Kabul edilen kod karakterin klasörüne g- ile yazılır;
+  // internet olmadan da çalışır. Anahtar yalnızca bu telefonda (cekirdek/groq.json) durur; yedeğe girmez.
+  // Groq'a yalnızca karakterin dosyaları, araç listesi ve sorunlar gider; sohbet geçmişin ve Sen sayfan gitmez.
+  const GROQ_Y = "cekirdek/groq.json", GROQ_URL = "https://api.groq.com/openai/v1";
+  const GROQ_YAPI = ["sistem/sablon.js", "sistem/beyin.js", "sistem/lonca.js", "sistem/okuma.js", "sistem/anlam.js", "sistem/yenilik.js", "sistem/dil.js"];
+  const GROQ_YASAK = /\b(fetch|XMLHttpRequest|importScripts|WebSocket|eval|postMessage|globalThis|setTimeout|setInterval|indexedDB|caches|localStorage|navigator|location|Worker)\b|\bnew\s+Function\b|\bimport\s*\(/;
+  let groq = null, groqCalisiyor = false, groqSonT = 0, groqSayac = 0;
+  const groqSira = [];
+  function groqAyar() {
+    if (!groq) {
+      groq = Object.assign({ acik: false, anahtar: "", model: "openai/gpt-oss-120b", dakikada: 2, gunluk: 300, yapi: true, sayac: { gun: "", n: 0 }, sonHata: null, son: null, ret: {}, soruldu: {}, kabul: 0, red: 0 }, json(GROQ_Y, {}));
+      groq.ret = groq.ret || {}; groq.soruldu = groq.soruldu || {};
+    }
+    return groq;
+  }
+  function groqKaydet() { Depo.yaz(GROQ_Y, JSON.stringify(groq)); yay("groq", groqDurum()); }
+  function groqHazir() { const g = groqAyar(); return !!(g.acik && g.anahtar && C.ayar.evrim); }
+  // Ekranda gösterilecek durum (anahtarın kendisi gösterilmez)
+  function groqDurum() {
+    const g = groqAyar(), bugun = new Date().toISOString().slice(0, 10);
+    return { acik: g.acik, anahtarVar: !!g.anahtar, anahtarSon: g.anahtar ? "…" + g.anahtar.slice(-4) : "", model: g.model, dakikada: g.dakikada, gunluk: g.gunluk, yapi: g.yapi, bugun: g.sayac.gun === bugun ? g.sayac.n : 0, sonHata: g.sonHata, son: g.son, kabul: g.kabul, red: g.red, sira: groqSira.length, calisiyor: groqCalisiyor };
+  }
+  function groqAyarla(a) {
+    const g = groqAyar();
+    if (typeof a.anahtar === "string") g.anahtar = a.anahtar.trim();
+    if (typeof a.model === "string" && a.model.trim()) g.model = a.model.trim();
+    if (typeof a.acik === "boolean") g.acik = a.acik;
+    if (typeof a.yapi === "boolean") g.yapi = a.yapi;
+    if (a.dakikada > 0) g.dakikada = Math.min(30, Math.max(0.2, +a.dakikada));
+    if (a.gunluk > 0) g.gunluk = Math.min(5000, Math.round(+a.gunluk));
+    g.sonHata = null; groqKaydet(); if (groqHazir()) groqIsle();
+    return groqDurum();
+  }
+  // HTTP: uygulamada telefonun kendi bağlantısıyla (CORS yok), tarayıcıda fetch ile
+  async function groqHttp(yol, govde) {
+    const g = groqAyar(), url = GROQ_URL + yol, bas = { "Content-Type": "application/json", Authorization: "Bearer " + g.anahtar };
+    const ch = typeof window !== "undefined" && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+    let durum, veri;
+    if (ch && Depo.yerli) {
+      const r = await ch.request({ url, method: govde ? "POST" : "GET", headers: bas, data: govde || undefined, connectTimeout: 30000, readTimeout: 180000 });
+      durum = r.status; veri = typeof r.data === "string" ? (() => { try { return JSON.parse(r.data); } catch (e) { return { hata: r.data }; } })() : r.data;
+    } else {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 180000);
+      try { const r = await fetch(url, { method: govde ? "POST" : "GET", headers: bas, body: govde ? JSON.stringify(govde) : undefined, signal: ac.signal }); durum = r.status; veri = await r.json().catch(() => ({})); }
+      catch (e) { throw new Error(e.name === "AbortError" ? "Groq çok geç cevap verdi." : "Groq'a ulaşılamadı (internet?): " + e.message); }
+      finally { clearTimeout(t); }
+    }
+    const m = veri && veri.error && veri.error.message;
+    if (durum === 401) throw new Error("Groq anahtarı geçersiz.");
+    if (durum === 429) { const e = new Error("Groq'un kullanım sınırı doldu; biraz sonra yeniden denenecek."); e.sinir = true; throw e; }
+    if (!durum || durum >= 400) throw new Error("Groq hatası (" + durum + ")" + (m ? ": " + m : ""));
+    return veri;
+  }
+  async function groqModeller() {
+    const v = await groqHttp("/models");
+    return (v.data || []).filter(m => m.active !== false && !/whisper|tts|guard|orpheus/i.test(m.id)).map(m => m.id).sort();
+  }
+  async function groqSohbet(mesajlar) {
+    const g = groqAyar();
+    const v = await groqHttp("/chat/completions", { model: g.model, messages: mesajlar, temperature: 0.4, max_completion_tokens: 6000 });
+    const c = v.choices && v.choices[0] && v.choices[0].message && v.choices[0].message.content;
+    if (!c) throw new Error("Groq boş cevap verdi.");
+    return c;
+  }
+  // Groq'un cevabındaki JSON'u ayıkla (```json … ``` içinde ya da düz)
+  function jsonAyikla(m) {
+    const d = /```(?:json)?\s*([\s\S]*?)```/.exec(m); const aday = [d && d[1], m, m.slice(m.indexOf("{"), m.lastIndexOf("}") + 1)];
+    for (const x of aday) { if (!x) continue; try { const j = JSON.parse(x.trim()); if (j && typeof j === "object") return j; } catch (e) {} }
+    return null;
+  }
+  function groqKuyruk(is) {
+    if (!groqHazir() || groqSira.length >= 12) return false;
+    const anahtar = is.tur + ":" + (is.karakter || "") + ":" + (is.sorun ? is.sorun.id : "");
+    const g = groqAyar();
+    if (is.tur === "sorun" && g.soruldu[is.sorun.id] && Date.now() - g.soruldu[is.sorun.id] < 30 * 60000) return false;   // aynı sorun yarım saatte bir
+    if (groqSira.some(x => x.anahtar === anahtar)) return false;
+    is.anahtar = anahtar; groqSira.push(is); yay("groq", groqDurum()); groqIsle(); return true;
+  }
+  async function groqIsle() {
+    if (groqCalisiyor) return; groqCalisiyor = true;
+    try {
+      while (groqSira.length && groqHazir()) {
+        const g = groqAyar(), bugun = new Date().toISOString().slice(0, 10);
+        if (g.sayac.gun !== bugun) g.sayac = { gun: bugun, n: 0 };
+        if (g.sayac.n >= g.gunluk) { g.sonHata = "Bugünkü sınır doldu (" + g.gunluk + " istek); yarın devam edilecek."; groqSira.length = 0; groqKaydet(); break; }
+        const ara = 60000 / Math.max(0.2, g.dakikada) - (Date.now() - groqSonT);
+        if (ara > 0) { await bekle(Math.min(ara, 300000)); continue; }
+        const is = groqSira.shift(); groqSonT = Date.now();
+        try { await groqCalis(is); g.sonHata = null; }
+        catch (e) { g.sonHata = e.message; if (e.sinir) groqSonT = Date.now() + 120000; }
+        groqKaydet();
+      }
+    } finally { groqCalisiyor = false; yay("groq", groqDurum()); }
+  }
+  const GROQ_SISTEM = `Sen "Lonca" adlı, telefonda çalışan küçük bir JavaScript zihninin öğretmenisin. Lonca'da karakterler var; her karakterin becerileri (nöronları) ayrı .js dosyalarıdır. Senden bir karaktere yeni bir şey öğretmen, bir sorunu çözmen ya da nöron yapısını iyileştirmen istenecek.
+Yazdığın her dosya bir sınavdan geçer: daha önce doğru cevaplanan hiçbir mesajı bozmamalı ve verdiğin örnekleri doğru cevaplamalı. Ezber değil, genel kural yaz.
+
+API (dosyalar Z nesnesini kullanır):
+- Nöron: Z.noron({ ad: "g-ornek", tur: "cevap", aciklama: "kısa açıklama", calis(a) { ...; return { cevap: "metin", guven: 0.9 }; } })
+  a.metin: küçük harfli mesaj; a.ham: özgün mesaj; a.kelimeler: kelime dizisi; a.kokler: kelime kökleri; a.sayilar: mesajdaki sayılar (Number dizisi); a.soru: soru mu.
+  YALNIZCA kendi konusu olan mesajlarda cevap ver; başka her mesajda null döndür (yoksa başka soruları bozarsın). Emin olduğunda guven 0.9.
+- Araç: Z.arac("g-ornek", function (x, y) { return ...; }, "kısa açıklama"); diğerleri Z.araclar["g-ornek"](x) ile kullanır.
+- Var olan araçlar Z.araclar içinde (liste aşağıda), Z.dil.yaz(sayı) sayıyı Türkçe biçimde yazar (12.5 → "12,5").
+- YASAK: fetch, ağ, zamanlayıcı, eval, Function, import, document, window, localStorage, postMessage. Döngüler küçük ve sınırlı olsun; kod saf ve hızlı olsun.
+- Cevaplar Türkçe, kısa ve net olsun.
+Cevabını YALNIZCA şu JSON olarak ver, başka hiçbir şey yazma:
+{"aciklama":"becerinin kısa adı, küçük harfle, ör. kelimedeki sesli harfleri sayma","dosyalar":{"<yol>":"<dosyanın tam içeriği>"},"ornekler":[{"mesaj":"kullanıcının yazacağı mesaj","beklenen":"nöronun vereceği cevabın tamamı ya da içindeki kesin söz"}]}`;
+  async function groqBaglam(kid) {
+    const r = await iste("bilgi", {}, 15000); if (!r.ok) throw new Error("zihin bilgisi alınamadı");
+    const b = r.cevap, K = b.karakterler.find(k => k.id === kid);
+    const araclar = b.araclar.filter(a => !karantina.araclar.includes(a.ad)).slice(0, 120).map(a => a.ad + ": " + (a.aciklama || "")).join("\n");
+    return { b, K, araclar };
+  }
+  function karakterTanit(K) {
+    const k = K.kimlik;
+    return "Karakter: " + (k.ad || K.id) + " (klasörü karakterler/" + K.id + "/) — uzmanlığı: " + (k.uzmanlik || "") + (k.kisilik ? "; kişiliği: " + k.kisilik : "") +
+      "\nŞu becerileri zaten var:\n" + (K.noronlar.slice(0, 40).map(n => "- " + n.ad + ": " + n.aciklama + (n.ornek ? " (“" + n.ornek[0] + "” → “" + n.ornek[1] + "”)" : "")).join("\n") || "- (henüz yok)");
+  }
+  async function groqCalis(is) {
+    const g = groqAyar();
+    const { b, K, araclar } = await groqBaglam(is.karakter);
+    if (!K && is.tur !== "yapi") return;
+    let istek, hedef = null, yapiYol = null;
+    const ret = K && g.ret[K.id] ? "\nÖnceki önerin kabul edilmedi, nedeni: " + g.ret[K.id] + "\nBu sefer bundan kaçın." : "";
+    if (is.tur === "sorun") {
+      hedef = is.sorun; g.soruldu[hedef.id] = Date.now();
+      istek = karakterTanit(K) + "\n\nOrtak araçlar:\n" + araclar + "\n\n" + K.kimlik.ad + " şu soruyu çözemiyor:\nmesaj: “" + hedef.mesaj + "”\nbeklenen cevap: “" + hedef.beklenen + "”\n\nBu soruyu ve aynı türden soruları genel bir kuralla çözen bir beceri yaz (gerekirse yeni bir araçla). Dosya yolu: karakterler/" + K.id + "/beceriler/g-<ad>.js ya da araclar/g-<ad>.js. Örneklere bu soruyu ve aynı türden 2-4 soru daha ekle." + ret;
+    } else if (is.tur === "yapi") {
+      yapiYol = is.yol;
+      const kod = Depo.oku(Z_ON + yapiYol) || "";
+      const cozulmeyen = b.sinav.sorular.filter(q => !q.gecti && !(b.birakilan || []).includes(q.id)).slice(0, 12).map(q => "- “" + q.mesaj + "” → “" + (q.beklenen || "") + "”").join("\n");
+      istek = "Lonca'nın nöron yapısının bir parçası olan " + yapiYol + " dosyası aşağıda. Bu dosyayı iyileştir: davranışını bozmadan daha sade/kısa yap ya da aşağıdaki çözülemeyen soruları çözebilecek hale getir. Dışarıya verdiği adları (Z.… atamaları) aynen koru. Yalnızca bu dosyanın tam yeni içeriğini ver; ornekler boş olabilir.\n\nÇözülemeyen sorular:\n" + (cozulmeyen || "(yok)") + "\n\n--- " + yapiYol + " ---\n" + kod + (g.ret["yapi:" + yapiYol] ? "\nÖnceki önerin kabul edilmedi: " + g.ret["yapi:" + yapiYol] : "");
+    } else {
+      istek = karakterTanit(K) + "\n\nOrtak araçlar:\n" + araclar + "\n\n" + K.kimlik.ad + "'a uzmanlığıyla ilgili, henüz bilmediği, Türkçe konuşan bir kullanıcının gerçekten soracağı YENİ ve işe yarar bir beceri öğret. Var olan becerilerin aynısını yazma. Dosya yolu: karakterler/" + K.id + "/beceriler/g-<ad>.js (gerekirse araclar/g-<ad>.js). 3-6 örnek ver." + ret;
+    }
+    const mesajlar = [{ role: "system", content: GROQ_SISTEM }, { role: "user", content: istek }];
+    for (let deneme = 0; deneme < 2; deneme++) {
+      const g2 = groqAyar(); g2.sayac.n++; g2.son = new Date().toISOString(); groqKaydet();
+      const cevap = await groqSohbet(mesajlar);
+      const sonuc = await groqDegerlendir(is, cevap, hedef, yapiYol);
+      if (sonuc.kabul) return;
+      if (deneme === 0 && sonuc.neden && groqHazir()) {
+        mesajlar.push({ role: "assistant", content: cevap }, { role: "user", content: "Önerin sınavdan geçmedi: " + sonuc.neden + "\nDüzelt ve yine yalnızca JSON ver." });
+        await bekle(Math.max(2000, 60000 / Math.max(0.2, g2.dakikada)));
+      }
+    }
+  }
+  async function groqDegerlendir(is, metin, hedef, yapiYol) {
+    const g = groqAyar(), kim = is.karakter, retAnahtar = yapiYol ? "yapi:" + yapiYol : kim;
+    const red = neden => { g.ret[retAnahtar] = kisalt(neden, 400); g.red++; groqKaydet(); gunlukEkle({ tur: "groq", duzey: "groq", karakter: kim || null, baslik: "Groq'un önerisi kabul edilmedi", ayrinti: neden }); return { kabul: false, neden }; };
+    const j = jsonAyikla(metin);
+    if (!j || !j.dosyalar || typeof j.dosyalar !== "object") return red("cevap istenen JSON biçiminde değildi");
+    const dosyalar = {};
+    for (const y in j.dosyalar) {
+      const kod = j.dosyalar[y]; if (typeof kod !== "string" || !kod.trim()) continue;
+      if (yapiYol ? y !== yapiYol : !/^(karakterler\/[a-z0-9-]+\/(beceriler|gelisim)\/g-[a-z0-9\-]+|araclar\/g-[a-z0-9\-]+)\.js$/.test(y)) return red(y + " yoluna yazamazsın" + (yapiYol ? "; yalnızca " + yapiYol : "; yollar karakterler/<id>/beceriler/g-<ad>.js ya da araclar/g-<ad>.js olmalı"));
+      if (GROQ_YASAK.test(kod)) return red(y + " yasak bir şey kullanıyor (" + GROQ_YASAK.exec(kod)[0] + ")");
+      if (kod.length > 40000) return red(y + " çok uzun");
+      if (!yapiYol && Depo.var(Z_ON + y)) return red(y + " zaten var; yeni bir ad seç");
+      dosyalar[y] = kod;
+    }
+    if (!Object.keys(dosyalar).length) return red("hiç dosya yoktu");
+    let ornekler = (Array.isArray(j.ornekler) ? j.ornekler : []).filter(x => x && x.mesaj && x.beklenen).slice(0, 8).map(x => ({ mesaj: String(x.mesaj).slice(0, 200), beklenen: String(x.beklenen).slice(0, 200) }));
+    if (hedef && !ornekler.some(x => x.mesaj === hedef.mesaj)) ornekler.unshift({ mesaj: hedef.mesaj, beklenen: hedef.beklenen });
+    if (!yapiYol && ornekler.length < (hedef ? 1 : 2)) return red("yeterli örnek yoktu");
+    const r = await iste("dene", { degisiklik: dosyalar, ornekler, izin: "groq" }, 25000);
+    if (!r.ok) { if (r.zamanAsimi) await zihinKurtar("Groq'un kodu takıldı"); return red(r.zamanAsimi ? "kod çok uzun sürdü ya da sonsuz döngüye girdi" : r.hata); }
+    const d = r.cevap;
+    if (d.hatalar && d.hatalar.length) return red("kod çalışmadı: " + d.hatalar.join("; "));
+    if (d.bozulan && d.bozulan.length) return red("çözülmüş şu soruları bozdu: " + d.bozulan.slice(0, 5).map(x => "“" + x + "”").join(", "));
+    const kalan = (d.ornekler || []).filter(x => !x.gecti);
+    if (kalan.length) return red("şu örneklere yanlış cevap verdi: " + kalan.slice(0, 4).map(x => "“" + x.mesaj + "” → “" + x.cevap + "” (beklenen “" + x.beklenen + "”)").join("; "));
+    if (yapiYol && !(d.gecen > d.onceGecen || d.boyutFarki < -200)) return red("ne yeni bir soru çözdü ne de dosyayı belirgin şekilde sadeleştirdi");
+    // kabul: yeni örnekler sorun olur (zaten var olan hedef sorun hariç)
+    const eklenecek = ornekler.filter(x => !(hedef && x.mesaj === hedef.mesaj));
+    const once = surumAl("Groq'un önerisinden önce: " + (j.aciklama || Object.keys(dosyalar).join(", ")));
+    const e = await iste("ekle", { degisiklik: dosyalar, ornekler: eklenecek, zorla: false, izin: "groq" }, 25000);
+    if (!e.ok || !e.cevap.sonuc.eklendi) return red(e.ok ? "eklenemedi" : e.hata);
+    karakterSurumuKaydet(e.cevap.yazilar, "Groq öğretti: " + kisalt(j.aciklama || "", 80));
+    await yazilariUygula(e.cevap.yazilar);
+    try { await saglikDenetle(); } catch (x) { await surumeDon(once, "Groq'un önerisi zihni bozdu: " + x.message); return red("zihni bozdu: " + x.message); }
+    delete g.ret[retAnahtar]; g.kabul++; groqKaydet();
+    anlikBellek = null; durumTazele();
+    const ornek = eklenecek[0] || (hedef ? { mesaj: hedef.mesaj, beklenen: hedef.beklenen } : null);
+    const ac = kisalt(String(j.aciklama || "yeni bir beceri"), 160).replace(/\.$/, "");
+    gunlukEkle({ tur: "ogrenme", duzey: "groq", karakter: kim || null, baslik: yapiYol ? "Groq nöron yapısını iyileştirdi: " + yapiYol : "Groq öğretti: " + ac, ayrinti: (yapiYol ? (d.gecen > d.onceGecen ? (d.gecen - d.onceGecen) + " yeni soru çözüldü. " : "Dosya " + (-d.boyutFarki) + " harf kısaldı. ") : "") + ornekler.slice(0, 4).map(x => "“" + x.mesaj + "” → “" + x.beklenen + "”").join(" · "), dosyalar: Object.keys(dosyalar) });
+    if (yapiYol) masaYaz("nexsus", "Groq'la birlikte nöron yapımızı iyileştirdik (" + yapiYol + "): " + ac + ".", { tur: "is" });
+    else if (hedef) masaYaz(kim, "Groq'a sordum, “" + kisalt(hedef.mesaj, 50) + "” sorununu çözdüm: " + ac + ".", { tur: "is" });
+    else masaYaz(kim, "Groq'tan yeni bir şey öğrendim: " + ac + "." + (ornek ? " Örneğin “" + ornek.mesaj + "” dersen “" + ornek.beklenen + "” derim." : ""), { tur: "is" });
+    if (kenar && hedef && kenar[hedef.id]) { delete kenar[hedef.id]; kenarKaydet(); }
+    return { kabul: true };
+  }
+  // Boştaki karakter için: sırayla yeni beceri; arada bir nöron yapısı
+  function groqBosta(kid) {
+    if (!groqHazir() || groqSira.length) return;
+    const g = groqAyar();
+    groqSayac++;
+    if (g.yapi && groqSayac % 6 === 0) { const yol = GROQ_YAPI[(groqSayac / 6) % GROQ_YAPI.length | 0]; if (Depo.var(Z_ON + yol)) { groqKuyruk({ tur: "yapi", karakter: "nexsus", yol }); return; } }
+    groqKuyruk({ tur: "ogret", karakter: kid });
+  }
+  async function groqSimdi(kid) {
+    if (!groqAyar().anahtar) return { hata: "Önce Groq anahtarını gir." };
+    const g = groqAyar();
+    if (!g.acik || !C.ayar.evrim) return { hata: "Groq öğretmen ve gelişme açık olmalı." };
+    const l = (C.durum.karakterler || []).map(k => k.id);
+    const k = kid || l[Math.floor(Math.random() * l.length)];
+    groqSonT = 0;
+    return { tamam: groqKuyruk({ tur: "ogret", karakter: k }), karakter: k };
+  }
+
   // ---------- Senin eklediğin özellikler ----------
   async function ozellikDene(degisiklik, ornekler) {
     mesgul++;
@@ -736,7 +971,9 @@
     gunluk: () => json(GUNLUK, []), istatistik: () => json(IST, {}), surumler: () => json(SURUMLER, []).map(s => ({ no: s.no, t: s.t, neden: s.neden, sinav: s.sinav, dosyaSayisi: Object.keys(s.dosyalar).length })),
     dosyalar: () => Depo.yollar(Z_ON).map(y => ({ yol: y.slice(Z_ON.length), boyut: (Depo.oku(y) || "").length })),
     dosyaOku: y => Depo.oku(Z_ON + y),
-    kisi: () => json(Z_ON + "kisi/kullanici.json", {})
+    kisi: () => json(Z_ON + "kisi/kullanici.json", {}),
+    groqDurum, groqAyarla, groqModeller, groqSimdi, _groqKuyruk: groqKuyruk, _groqSiraBosalt: () => { groqSira.length = 0; },
+    kenardakiler: () => { if (kenar === null) kenar = json(KENAR, {}); return Object.keys(kenar).map(id => Object.assign({ id }, kenar[id])); }
   });
   kok.Cekirdek = C;
 })(this);

@@ -206,6 +206,20 @@ details.kart[open] > summary::before { content:"▾ "; }
       <div class="secimler" id="aGuc" style="margin-top:6px"><button data-g="dusuk">Düşük</button><button data-g="orta">Orta</button><button data-g="yuksek">Yüksek</button></div>
       <div class="not" style="margin-top:6px">Aynı anda kaç karakterin bir sorun üzerinde çalışacağı. Yüksek daha hızlı gelişir ama pili daha çok kullanır.</div>
     </div>
+    <h2>Groq öğretmen</h2>
+    <div class="kart form" id="groqKart">
+      <div class="not" style="margin-top:0">Karakterler takılınca ya da boştayken Groq'a nasıl gelişebileceklerini sorar; Groq yeni beceriler yazar, nöron yapısını iyileştirir. Yazdığı her şey sınav kapısından geçer: hiçbir şeyi bozmayan ve yeni bir şey çözen kabul edilir, sonra internet olmadan da çalışır. Groq'a yalnızca karakterin dosyaları ve sorunlar gider; sohbetin ve Sen sayfan gitmez.</div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--yazi);font-size:14px"><input type="checkbox" id="gAcik" style="width:auto"> Groq öğretmen açık</label>
+      <label>Anahtar (yalnızca bu telefonda saklanır, yedeğe girmez)</label>
+      <div style="display:flex;gap:6px"><input id="gAnahtar" type="password" autocomplete="off" placeholder="gsk_…"><button class="dugme" id="gAnahtarKaydet">Kaydet</button></div>
+      <label>Model</label>
+      <div style="display:flex;gap:6px"><input id="gModel" list="gModelListe" autocomplete="off"><datalist id="gModelListe"></datalist><button class="dugme" id="gModelGetir">Listele</button></div>
+      <label>Dakikada en çok istek · günde en çok istek</label>
+      <div style="display:flex;gap:6px"><input id="gDakika" type="number" min="0.2" max="30" step="0.5"><input id="gGun" type="number" min="1" max="5000"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--yazi);font-size:14px"><input type="checkbox" id="gYapi" style="width:auto"> Nöron yapısını da iyileştirebilsin (yalnızca yeni bir şey çözerse ya da daha sade olursa kabul edilir)</label>
+      <div class="dugmeler"><button class="dugme" id="gKaydet">Ayarları kaydet</button><button class="dugme ana" id="gSimdi">Şimdi bir şey öğret</button></div>
+      <div class="not" id="gDurum" style="margin-top:8px"></div>
+    </div>
     <h2>Yedek</h2>
     <div class="kart">
       <div class="not" id="yedekBilgi"></div>
@@ -390,7 +404,7 @@ $("kitapBtn").onclick = () => kitapEkleAc();
 C.on("hatirlatma", e => { balonKarakter({ karakter: "leon", metin: "⏰ Hatırlatma: " + e.metin }); asagi(); if (C.ayar.sesli) C.seslendir("Hatırlatma: " + e.metin); });
 
 // ---------- GELİŞİM ----------
-const IKON = { "senin": "★", "nöron": "✦", "nöron yapısı": "⬡", "sistem": "⚙", "koruma": "⛨", "öğrenme": "✎", "araç": "⚒" };
+const IKON = { "groq": "◆", "senin": "★", "nöron": "✦", "nöron yapısı": "⬡", "sistem": "⚙", "koruma": "⛨", "öğrenme": "✎", "araç": "⚒" };
 function gelisimSayilar() {
   const d = C.durum, s = d.sorunlar;
   $("gSorun").textContent = s ? s.bekleyen : "–";
@@ -481,12 +495,12 @@ $("sorunlarKutu").addEventListener("toggle", () => { if ($("sorunlarKutu").open)
 async function sorunlarCiz() {
   const b = await C.bilgi(); if (!b) return;
   $("sorunlarBaslik").textContent = "Bütün sorunlar (" + b.sinav.toplam + ")";
-  const birak = new Set(b.birakilan || []), k = $("sorular"); k.textContent = "";
+  const birak = new Set(b.birakilan || []), kenar = new Set(C.kenardakiler().map(x => x.id)), k = $("sorular"); k.textContent = "";
   const l = b.sinav.sorular.slice().sort((x, y) => (x.gecti - y.gecti) || (birak.has(x.id) - birak.has(y.id)));
   for (const q of l) {
     const d = document.createElement("div"); d.className = "soru-satir";
     const bir = birak.has(q.id);
-    d.innerHTML = `<span class="d">${q.gecti ? "✅" : bir ? "⏸️" : "⏳"}</span><div style="flex:1;min-width:0"><div>${esc(q.mesaj)} ${q.beklenen ? "→ <b>" + esc(q.beklenen) + "</b>" : ""}${q.yasak ? " <span class='not'>(“" + esc(q.yasak) + "” demeyecek)</span>" : ""}</div><div class="k">${esc(q.kaynak)}${bir ? " · bırakıldı" : ""}</div></div>${bir ? '<button class="dugme kucuk ac">Yeniden</button>' : ""}${q.kaynak !== "temel" ? '<button class="dugme kucuk sil" title="Sorunu sil">✕</button>' : ""}`;
+    d.innerHTML = `<span class="d">${q.gecti ? "✅" : bir ? "⏸️" : "⏳"}</span><div style="flex:1;min-width:0"><div>${esc(q.mesaj)} ${q.beklenen ? "→ <b>" + esc(q.beklenen) + "</b>" : ""}${q.yasak ? " <span class='not'>(“" + esc(q.yasak) + "” demeyecek)</span>" : ""}</div><div class="k">${esc(q.kaynak === "groq" ? "Groq'un örneği" : q.kaynak)}${bir ? " · bırakıldı" : !q.gecti && kenar.has(q.id) ? " · kenarda (yeni bir şey öğrenince yeniden denenecek)" : ""}</div></div>${bir ? '<button class="dugme kucuk ac">Yeniden</button>' : ""}${q.kaynak !== "temel" ? '<button class="dugme kucuk sil" title="Sorunu sil">✕</button>' : ""}`;
     const sil = d.querySelector(".sil");
     if (sil) sil.onclick = async () => { if (sil.dataset.emin !== "1") { sil.dataset.emin = "1"; sil.textContent = "Sil?"; return; } await C.soruSil(q.id); sorunlarCiz(); };
     const ac = d.querySelector(".ac"); if (ac) ac.onclick = async () => { await C.sorunDevam(q.id); sorunlarCiz(); };
@@ -559,7 +573,7 @@ async function karakterSayfasi(id) {
     <div class="kart" style="margin-top:12px"><div>${esc(k.kisilik || "")}</div>${(k.anahtarlar || []).length ? `<div class="cipler" style="margin-top:8px">${k.anahtarlar.slice(0, 18).map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}<div class="dugmeler"><button class="dugme kucuk" id="kKimlik">Kimliği düzenle</button></div></div>
     <h2>Beceriler (${K.noronlar.length})</h2>
     <div class="kart" id="kBeceriler"></div>
-    <div class="dugmeler" style="margin-top:0"><button class="dugme ana kucuk" id="kBeceriEkle">＋ Beceri ekle (kod)</button><button class="dugme kucuk" id="kDusunmeEkle">＋ Düşünme ekle (kod)</button></div>
+    <div class="dugmeler" style="margin-top:0"><button class="dugme ana kucuk" id="kBeceriEkle">＋ Beceri ekle (kod)</button><button class="dugme kucuk" id="kDusunmeEkle">＋ Düşünme ekle (kod)</button><button class="dugme kucuk" id="kGroq">◆ Groq'tan öğren</button></div><div id="kGroqSonuc"></div>
     <h2>Hafıza</h2>
     <div class="kart"><div>${h.cozdugu || 0} sorun çözdü · ${ba.iyi || 0} 👍 · ${ba.kotu || 0} 👎</div>
       ${(h.okuduklari || []).length ? `<div class="not" style="margin-top:6px">Okudukları: ${h.okuduklari.slice(-6).reverse().map(x => esc(x.baslik)).join(", ")}</div>` : ""}
@@ -574,7 +588,7 @@ async function karakterSayfasi(id) {
   if (!K.noronlar.length) bk.innerHTML = '<div class="not">Henüz becerisi yok. Sorun çözdükçe kendine beceri yazacak; sen de ekleyebilirsin.</div>';
   for (const n of K.noronlar) {
     const d = document.createElement("div"); d.className = "soru-satir";
-    d.innerHTML = `<span class="d">${n.evrim ? "✦" : /^k-/.test(n.ad) ? "★" : "•"}</span><div style="flex:1;min-width:0"><div><b>${esc(n.ad)}</b> <span class="not">${esc(n.aciklama)}</span></div>${n.ornek ? `<div class="k">“${esc(n.ornek[0])}” → “${esc(n.ornek[1])}”</div>` : ""}</div>`;
+    d.innerHTML = `<span class="d">${n.evrim ? "✦" : /^k-/.test(n.ad) ? "★" : /^g-/.test(n.ad) ? "◆" : "•"}</span><div style="flex:1;min-width:0"><div><b>${esc(n.ad)}</b> <span class="not">${esc(n.aciklama)}</span></div>${n.ornek ? `<div class="k">“${esc(n.ornek[0])}” → “${esc(n.ornek[1])}”</div>` : ""}</div>`;
     d.onclick = () => noronSayfasi(n, id, b.karakterler);
     bk.appendChild(d);
   }
@@ -589,6 +603,7 @@ async function karakterSayfasi(id) {
   const kd = $("kDosyalar");
   for (const y of K.dosyalar.sort()) { const d = document.createElement("div"); d.className = "dosya"; d.innerHTML = `<span>${esc(y.replace("karakterler/" + id + "/", ""))}</span><span>${boyutYaz((C.dosyaOku(y) || "").length)}</span>`; d.onclick = () => dosyaGoster(y); kd.appendChild(d); }
   $("kKimlik").onclick = () => kimlikFormu(K);
+  $("kGroq").onclick = async () => { const r = await C.groqSimdi(id); $("kGroqSonuc").innerHTML = r.hata ? `<div class="mesaj kotu">${esc(r.hata)} (Ayarlar → Groq öğretmen)</div>` : `<div class="mesaj iyi">${esc(k.ad)} Groq'a soruyor; sonucu Lonca masasında görürsün.</div>`; };
   $("kBeceriEkle").onclick = () => kodEkleyici({ baslik: k.ad + "'a beceri ekle", yolOn: "karakterler/" + id + "/beceriler/k-", sablon: SABLON_NORON, ornekli: true, sonra: () => karakterSayfasi(id) });
   $("kDusunmeEkle").onclick = () => kodEkleyici({ baslik: k.ad + "'a düşünme yöntemi ekle", yolOn: "karakterler/" + id + "/gelisim/k-", sablon: SABLON_DUSUNME, ornekli: false, aciklama: "Bu yöntem yalnızca " + (k.ad || id) + " çalışırken (ya da yardım ederken) kullanılır.", sonra: () => karakterSayfasi(id) });
 }
@@ -685,7 +700,7 @@ function dosyalarCiz(k) {
   const l = C.dosyalar(), gr = {};
   for (const f of l) { const p = f.yol.split("/"); const kl = p[0] === "karakterler" ? p.slice(0, 2).join("/") : p.length > 2 ? p.slice(0, 2).join("/") : p[0]; (gr[kl] = gr[kl] || []).push(f); }
   const top = l.reduce((s, f) => s + f.boyut, 0);
-  k.insertAdjacentHTML("beforeend", `<div class="dugmeler"><button class="dugme ana kucuk" id="aracEkle">＋ Ortak araç ekle (kod)</button></div><div class="not" style="margin-top:10px">${l.length} dosya, ${boyutYaz(top)} · hepsi bu telefonda, uygulamanın içinde. ✦ = karakterlerin kendi yazdığı · ★ = senin eklediğin</div>`);
+  k.insertAdjacentHTML("beforeend", `<div class="dugmeler"><button class="dugme ana kucuk" id="aracEkle">＋ Ortak araç ekle (kod)</button></div><div class="not" style="margin-top:10px">${l.length} dosya, ${boyutYaz(top)} · hepsi bu telefonda, uygulamanın içinde. ✦ = karakterlerin kendi yazdığı · ★ = senin eklediğin · ◆ = Groq'un öğrettiği</div>`);
   $("aracEkle").onclick = () => kodEkleyici({ baslik: "Ortak araç ekle", yolOn: "araclar/k-", sablon: SABLON_ARAC, ornekli: false, aciklama: "Araçları bütün karakterler kullanır.", sonra: () => { if (bolum === "zihin") zihinCiz(); } });
   const sira = Object.keys(gr).sort((a, b) => (a.startsWith("karakterler/") ? 0 : 1) - (b.startsWith("karakterler/") ? 0 : 1) || a.localeCompare(b));
   for (const kl of sira) {
@@ -693,7 +708,7 @@ function dosyalarCiz(k) {
     k.insertAdjacentHTML("beforeend", `<div class="klasor">${kid ? avatar(kid, 22) + esc(KAR(kid).ad) : esc(KLASOR_AD[kl] || kl)}</div>`);
     for (const f of gr[kl].sort((a, b) => a.yol.localeCompare(b.yol))) {
       const d = document.createElement("div"); d.className = "dosya"; const ad = kid ? f.yol.replace(kl + "/", "") : f.yol.split("/").pop();
-      d.innerHTML = `<span>${esc(ad)}${/\/(e|z|c|d)\d+\.js$|kesif\d+\.js$/.test(f.yol) ? " ✦" : /\/k-[^/]+\.js$/.test(f.yol) ? " ★" : ""}</span><span>${boyutYaz(f.boyut)}</span>`;
+      d.innerHTML = `<span>${esc(ad)}${/\/(e|z|c|d)\d+\.js$|kesif\d+\.js$/.test(f.yol) ? " ✦" : /\/k-[^/]+\.js$/.test(f.yol) ? " ★" : /\/g-[^/]+\.js$/.test(f.yol) ? " ◆" : ""}</span><span>${boyutYaz(f.boyut)}</span>`;
       d.onclick = () => dosyaGoster(f.yol); k.appendChild(d);
     }
   }
@@ -844,6 +859,7 @@ function ayarlarCiz() {
   for (const b of $("aHiz").children) b.classList.toggle("secili", b.dataset.h === C.ayar.hiz);
   for (const b of $("aGuc").children) b.classList.toggle("secili", b.dataset.g === (C.ayar.guc || "orta"));
   { const G = C.GUC(); $("gucBilgi").textContent = "(düşük " + G.dusuk + ", orta " + G.orta + ", yüksek " + G.yuksek + " karakter aynı anda · telefonda " + C.cekirdekSayisi() + " çekirdek)"; }
+  groqCiz(true);
   $("aSesli").checked = !!C.ayar.sesli; $("aSesli").disabled = !C.sesVar();
   $("sesBilgi").textContent = (C.sesVar() ? "" : "Bu cihazda sesli okuma desteklenmiyor. ") + (C.dinlemeVar() ? "Sohbetteki 🎤 ile konuşarak yazabilirsin." : "Bu tarayıcıda ses tanıma yok; Android uygulamasında çalışır.");
   const hl = C.hatirlatmalar(), hk = $("hatListe"); hk.textContent = "";
@@ -853,6 +869,29 @@ function ayarlarCiz() {
     (C.ayar.sonYedek ? "Son yedek: " + zamanYaz(C.ayar.sonYedek) + "." : "Henüz yedek alınmadı.") + (C.ayar.yedekHatasi ? " Son otomatik yedek hatası: " + C.ayar.yedekHatasi : "");
   $("hakkinda").innerHTML = `Lonca · ${Depo.yerli ? "Android uygulaması" : "tarayıcı"} · depo: ${esc(Depo.arkaUc)}<br>Karakterler kendi dosyalarını uygulamanın içinde tutar ve onları kendileri geliştirir. Çekirdek (bu ekranlar, sınav kapısı, yedek, güvenli açılış, bekçi) değişmez.`;
 }
+// Groq öğretmen
+function groqCiz(alanlar) {
+  const g = C.groqDurum();
+  if (alanlar) {
+    $("gAcik").checked = g.acik; $("gModel").value = g.model; $("gDakika").value = g.dakikada; $("gGun").value = g.gunluk; $("gYapi").checked = g.yapi;
+    $("gAnahtar").value = ""; $("gAnahtar").placeholder = g.anahtarVar ? "kayıtlı (" + g.anahtarSon + ") — değiştirmek için yeni anahtar yaz" : "gsk_…";
+  }
+  $("gDurum").innerHTML = (!g.anahtarVar ? "Anahtar girilmedi." : !g.acik ? "Kapalı." : !C.ayar.evrim ? "Gelişme duraklatıldığı için bekliyor." : g.calisiyor ? "Groq'a soruluyor…" : "Hazır.") +
+    " Bugün " + g.bugun + "/" + g.gunluk + " istek · " + g.kabul + " öneri kabul edildi, " + g.red + " reddedildi" + (g.sira ? " · sırada " + g.sira : "") +
+    (g.son ? " · son istek " + esc(zamanYaz(g.son)) : "") + (g.sonHata ? `<div class="mesaj kotu">${esc(g.sonHata)}</div>` : "");
+}
+C.on("groq", () => { if (bolum === "ayarlar") groqCiz(false); });
+$("gAnahtarKaydet").onclick = () => { const a = $("gAnahtar").value.trim(); if (!a) return; C.groqAyarla({ anahtar: a }); groqCiz(true); };
+$("gAcik").onchange = () => { C.groqAyarla({ acik: $("gAcik").checked }); groqCiz(false); };
+$("gYapi").onchange = () => { C.groqAyarla({ yapi: $("gYapi").checked }); };
+$("gKaydet").onclick = () => { C.groqAyarla({ model: $("gModel").value, dakikada: +$("gDakika").value, gunluk: +$("gGun").value, yapi: $("gYapi").checked }); groqCiz(true); };
+$("gModelGetir").onclick = async () => {
+  $("gModelGetir").disabled = true;
+  try { const l = await C.groqModeller(); $("gModelListe").innerHTML = l.map(m => `<option value="${esc(m)}">`).join(""); $("gDurum").innerHTML = "Groq'a bağlanıldı. Modeller: " + esc(l.join(", ")); }
+  catch (e) { $("gDurum").innerHTML = `<div class="mesaj kotu">${esc(e.message)}</div>`; }
+  finally { $("gModelGetir").disabled = false; }
+};
+$("gSimdi").onclick = async () => { const r = await C.groqSimdi(); if (r.hata) $("gDurum").innerHTML = `<div class="mesaj kotu">${esc(r.hata)}</div>`; else { groqCiz(false); $("gDurum").insertAdjacentHTML("afterbegin", `<div class="mesaj iyi">${esc(KAR(r.karakter).ad)} Groq'a soruyor; sonucu Lonca masasında görürsün.</div>`); } };
 $("aGuc").onclick = e => { const b = e.target.closest("button"); if (!b) return; C.gucAyarla(b.dataset.g); ayarlarCiz(); };
 $("aEvrim").onchange = () => { C.ayar.evrim = $("aEvrim").checked; C.ayarKaydet(); durumCiz(); };
 $("aHiz").onclick = e => { const b = e.target.closest("button"); if (!b) return; C.ayar.hiz = b.dataset.h; C.ayarKaydet(); ayarlarCiz(); };

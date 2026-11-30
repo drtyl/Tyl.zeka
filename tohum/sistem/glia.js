@@ -286,7 +286,7 @@ function oner(o) {
     return { bos: true, bekle: true, yontem: "bekle", baslik: "Bütün sınavları geçiyorum; yeni bir şey öğretmeni ya da merak edecek bir şey bulmayı bekliyorum." };
   }
   const or = Object.assign({}, ORANLAR);
-  for (const k in EK) or[k] = EK[k].oran;
+  for (const k in EK) or[k] = EK[k].bosta ? 0 : EK[k].oran;   // merak gibi boşta yöntemleri, bir sorun üzerinde çalışırken kullanılmaz
   if (!o.kalanSorular.some(q => q.adimlar.length === 1 && q.adimlar[0][1])) or.genelle = 0; else or.genelle = Math.max(or.genelle, 0.35);
   const yontem = sec(or, o) || "kesif";
   return calistir(yontem, o);
