@@ -1,0 +1,262 @@
+[
+ {
+  "id": "s1",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "merhaba",
+    "Merhaba!"
+   ]
+  ]
+ },
+ {
+  "id": "s2",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "selamün aleyküm",
+    "Aleyküm selam!"
+   ]
+  ]
+ },
+ {
+  "id": "s3",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "günaydın",
+    "Günaydın!"
+   ]
+  ]
+ },
+ {
+  "id": "s4",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "görüşürüz",
+    "Görüşürüz"
+   ]
+  ]
+ },
+ {
+  "id": "s5",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "nasılsın",
+    "İyiyim"
+   ]
+  ]
+ },
+ {
+  "id": "s6",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "teşekkürler",
+    "Rica ederim."
+   ]
+  ]
+ },
+ {
+  "id": "s7",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "3 artı 4",
+    "7"
+   ]
+  ]
+ },
+ {
+  "id": "s8",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "12 kere 5 kaç eder",
+    "60"
+   ]
+  ]
+ },
+ {
+  "id": "s9",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "(2+3)*4",
+    "20"
+   ]
+  ]
+ },
+ {
+  "id": "s10",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "10'dan 3 çıkar",
+    "7"
+   ]
+  ]
+ },
+ {
+  "id": "s11",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "16'nın karekökü",
+    "4"
+   ]
+  ]
+ },
+ {
+  "id": "s12",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "200'ün yüzde 15'i",
+    "30"
+   ]
+  ]
+ },
+ {
+  "id": "s13",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "üç artı dört",
+    "7"
+   ]
+  ]
+ },
+ {
+  "id": "s14",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "adım Ali",
+    null
+   ],
+   [
+    "benim adım ne",
+    "Ali"
+   ]
+  ]
+ },
+ {
+  "id": "s15",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "kedi nedir",
+    null
+   ],
+   [
+    "evcil bir hayvan",
+    "öğrendim"
+   ],
+   [
+    "kedi nedir",
+    "evcil bir hayvan"
+   ]
+  ]
+ },
+ {
+  "id": "s16",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "unutma: yarın nöbetim var",
+    null
+   ],
+   [
+    "neleri hatırlıyorsun",
+    "yarın nöbetim var"
+   ]
+  ]
+ },
+ {
+  "id": "s17",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "en sevdiğim renk mavi",
+    null
+   ],
+   [
+    "en sevdiğim renk ne",
+    "mavi"
+   ]
+  ]
+ },
+ {
+  "id": "s18",
+  "kaynak": "temel",
+  "adimlar": [
+   [
+    "sen kimsin",
+    "Biz Lonca'yız"
+   ]
+  ]
+ },
+ {
+  "id": "s19",
+  "kaynak": "hedef",
+  "adimlar": [
+   [
+    "kalem kelimesini hecele",
+    "ka-lem"
+   ]
+  ]
+ },
+ {
+  "id": "s20",
+  "kaynak": "hedef",
+  "adimlar": [
+   [
+    "kitap kelimesinin çoğulu",
+    "kitaplar"
+   ]
+  ]
+ },
+ {
+  "id": "s21",
+  "kaynak": "hedef",
+  "adimlar": [
+   [
+    "23 sayısını yazıyla yaz",
+    "yirmi üç"
+   ]
+  ]
+ },
+ {
+  "id": "s22",
+  "kaynak": "hedef",
+  "adimlar": [
+   [
+    "Ankara kaç harfli",
+    "6"
+   ]
+  ]
+ },
+ {
+  "id": "s23",
+  "kaynak": "hedef",
+  "adimlar": [
+   [
+    "17 asal mı",
+    "asal"
+   ]
+  ]
+ },
+ {
+  "id": "s24",
+  "kaynak": "hedef",
+  "adimlar": [
+   [
+    "merhaba kelimesini tersten yaz",
+    "abahrem"
+   ]
+  ]
+ }
+]

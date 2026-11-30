@@ -1,0 +1,9 @@
+İnhalasyon Anestezikleri
+
+Minimum alveoler konsantrasyon (MAC), hastaların %50'sinde cerrahi uyarana hareket yanıtını önleyen alveoler anestezik konsantrasyonudur. MAC değeri yaşla birlikte azalır; her on yılda yaklaşık %6 düşer.
+Sevofluran, kan/gaz çözünürlüğü düşük, hızlı indüksiyon ve derlenme sağlayan bir volatil anesteziktir. Sevofluran havayolunu irrite etmez ve bu nedenle inhalasyon indüksiyonunda tercih edilir.
+Desfluran, kan/gaz çözünürlüğü en düşük volatil anesteziktir. Desfluran havayolunu irrite edebilir; öksürük, nefes tutma ve laringospazma yol açabilir.
+Malign hipertermi: volatil anestezikler ve süksinilkolin ile tetiklenebilen, hipermetabolik ve hayatı tehdit eden bir tablodur.
+Malign hipertermide tedavi dantrolendir. Erken bulgular arasında açıklanamayan taşikardi ve end-tidal karbondioksit artışı vardır.
+Azot protoksit (N2O) ikinci gaz etkisi gösterir ve kapalı gaz boşluklarının hacmini artırır. Bu nedenle pnömotoraks varlığında azot protoksit kullanılmamalıdır.
+İzofluran koroner damarları genişletir. Volatil anesteziklerin hepsi doza bağımlı olarak solunumu deprese eder.
