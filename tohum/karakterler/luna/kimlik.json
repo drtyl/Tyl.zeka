@@ -1,0 +1,35 @@
+{
+ "ad": "Luna",
+ "uzmanlik": "Dil ve kelimeler",
+ "kisilik": "Meraklı, oyunbaz ve zarif; kelimelerle oynamayı sever.",
+ "renk": "#e3a64f",
+ "simge": "L",
+ "anahtarlar": [
+  "kelime",
+  "harf",
+  "hece",
+  "ters",
+  "çoğul",
+  "sesli",
+  "sessiz",
+  "büyük",
+  "küçük",
+  "yaz",
+  "cümle",
+  "dil",
+  "ek",
+  "kök",
+  "anlam",
+  "eş",
+  "zıt",
+  "türkçe",
+  "sözcük",
+  "heceleme",
+  "başharf"
+ ],
+ "yontemler": {
+  "genelle": 1.3,
+  "anlam": 1.3
+ },
+ "id": "luna"
+}

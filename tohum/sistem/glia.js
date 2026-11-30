@@ -162,10 +162,10 @@ function noronOner(o, q, tetik, arguman, arac, u, neden) {
     aciklama: "\"" + tetik.join(" ") + "\" denince " + (ARG_AD[arguman] || arguman) + " için: " + bilgi, dogum: o.adim, ornek: q.adimlar[0] };
   const kod = "// Evrimle doğdu (adım " + o.adim + "): \"" + q.adimlar[0][0].replace(/\n/g, " ") + "\" → \"" + q.adimlar[0][1].replace(/\n/g, " ") + "\"\n" +
     "Z.noron(" + JSON.stringify(n, null, 1) + ");\n";
-  return { tur: "genelle", baslik: "Yeni nöron yazdı: " + ad, ayrinti: n.aciklama + (neden ? ". Neden: " + neden + "." : ""), dosyalar: { ["noronlar/cevap/" + ad + ".js"]: kod } };
+  return { tur: "genelle", baslik: "Yeni beceri yazdı: " + ad, ayrinti: n.aciklama + (neden ? ". Neden: " + neden + "." : ""), dosyalar: { ["noronlar/cevap/" + ad + ".js"]: kod } };
 }
 // ---------- 2) Evrimle doğmuş nöronları değiştirme ----------
-function evrimNoronlari(o) { return Object.keys(o.dosyalar).filter(y => /^noronlar\/cevap\/e\d+\.js$/.test(y)); }
+function evrimNoronlari(o) { return Object.keys(o.dosyalar).filter(y => /^(noronlar\/cevap|karakterler\/[a-z0-9-]+\/beceriler)\/e\d+\.js$/.test(y)); }
 function noronOku(kod) { const m = /Z\.noron\(([\s\S]*)\);\s*$/.exec(kod); try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; } }
 function noronYaz(eskiKod, n) { return eskiKod.replace(/Z\.noron\([\s\S]*\);\s*$/, "Z.noron(" + JSON.stringify(n, null, 1) + ");\n"); }
 function tetikBudama(o) {
@@ -250,10 +250,16 @@ function gliaOgren(o) {
 const YONTEMLER = { genelle, tetikBudama, argumanDegistir, budama, ayar, kesif, gliaOgren };
 // EKLENTİLER: senin (ya da zihnin) yazdığı düşünme yöntemleri buraya eklenir: Z.glia.yontemEkle("ad", function (o) {...}, oran)
 const EK = {};
-function yontemEkle(ad, f, oran, secenek) { if (typeof f === "function") EK[ad] = { f, oran: typeof oran === "number" ? oran : 0.2, bosta: !!(secenek && secenek.bosta) }; }
+// Bir karakterin gelisim/ klasöründen gelen yöntem yalnızca o karakter (ya da yardım ettiği sırada) çalışırken kullanılır
+function yontemEkle(ad, f, oran, secenek) { if (typeof f === "function") EK[ad] = { f, oran: typeof oran === "number" ? oran : 0.2, bosta: !!(secenek && secenek.bosta), karakter: ((/^karakterler\/([a-z0-9-]+)\/gelisim\//.exec(Z._dosya || "") || [])[1]) || null }; }
 // Yöntem seçimi: Mühendis (sistem/kurul.js) varsa o seçer (deneyimden öğrenerek); yoksa oranlara göre rastgele
 function sec(or, o) {
   for (const k of o.yasakYontem || []) if (k in or) or[k] = 0;      // karantinadaki yöntemler (bekçi)
+  // çalışan karakterin tarzı: uzmanlığına uyan yöntemleri daha çok seçer; başka karakterin kişisel yöntemini kullanmaz
+  for (const k in or) {
+    if (EK[k] && EK[k].karakter && (!o.karakter || EK[k].karakter !== o.karakter.id)) or[k] = 0;
+    else if (o.karakter && o.karakter.yontemler && o.karakter.yontemler[k]) or[k] *= o.karakter.yontemler[k];
+  }
   let top = 0; for (const k in or) top += or[k];
   if (top <= 0) return null;
   if (Z.muhendis && typeof Z.muhendis.sec === "function") { try { const y = Z.muhendis.sec(or, o); if (y && or[y] > 0) return y; } catch (e) {} }

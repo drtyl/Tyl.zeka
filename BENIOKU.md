@@ -1,7 +1,60 @@
-# Zihin — telefonda yaşayan, kendi kendine gelişen yapay zeka
+# Lonca — telefonda yaşayan, birlikte gelişen karakterler
 
-Zihin'e mesaj yazarsın, o cevap verir. Bilmediğini sorar. Cevaplarını 👍 / 👎 / ✎ ile değerlendirirsin.
-Uygulama açıkken arka planda kendi kodunu yazarak gelişir. Sen yalnızca izlersin.
+Lonca, bu telefonda yaşayan dokuz karakterlik bir ekip. Lonca masasına yazınca konuyu en iyi bilen cevap verir, başkasının ekleyeceği varsa o da söyler. İstersen bir karakteri seçip onunla baş başa konuşursun. Uygulama açıkken karakterler sorunlar üzerinde kendi kodlarını yazarak gelişir.
+
+(Uygulamanın eski adı Zihin'di. Telefondaki kimliği `com.doktorbey.zihin` aynı kaldı; yeni APK eskinin üstüne kurulur, hafıza ve senin eklediklerin korunur.)
+
+## Lonca (sürüm 8)
+
+### Karakterler
+| Karakter | Uzmanlığı |
+|---|---|
+| Medica | tıp ve anestezi |
+| Atlas | hesap ve sayılar |
+| Luna | dil ve kelimeler |
+| Orion | bilgi ve kütüphane |
+| Carbon | kod ve araçlar |
+| Nexsus | sistemin bakımı ve sağlığı |
+| Nova | merak ve keşif |
+| Mira | seni tanıma ve sohbet |
+| Leon | günlük işler ve hatırlatmalar |
+
+Her karakter bir klasördür: `karakterler/<ad>/`
+- `kimlik.json`: adı, uzmanlığı, kişiliği, rengi, uzmanlık sözleri. **Yalnızca sen değiştirirsin.**
+- `beceriler/`: karakterin nöronları. Karakter sorun çözdükçe buraya kendi dosyasını yazar (✦). Sen de ekleyebilirsin (★, `k-` ile başlar).
+- `gelisim/`: yalnızca o karakterin kullandığı düşünme yöntemleri.
+- `hafiza.json`: kaç sorun çözdü, 👍/👎 geçmişi, son yaptıkları, okudukları.
+- `baglantilar.json`: kiminle birlikte çalıştı. İşe yarayan yardım bağı güçlendirir, kullanılmayan bağ zamanla zayıflar.
+- Önceki sürümleri çekirdekte saklanır; karakter sayfasından eski haline dönebilirsin.
+
+Bütün karakterler ortak araçları ve sistemin düşünme yöntemlerini kullanabilir. Eski nöronlar uzmanlıklarına göre karakterlere dağıtıldı.
+
+### Sohbet
+- Üstte **Masa** ve karakterlerin yuvarlakları var. Masa herkesin olduğu grup sohbeti; bir karaktere dokununca onunla baş başa konuşursun.
+- Her mesajda yazan karakterin adı ve rengi görünür.
+- **Birden çok cevap:** Sayı sınırı yok. O konuda güvenilirliği en yüksek karakter önce cevap verir. Farklı bir cevabı olan, onun cevabına ekleme yapar (↳ Atlas'a). Aynı şeyi düşünen katılır. Güveni çok düşük ya da konuyla ilgisi olmayan susar. Güvenilirlik = becerinin güveni × karakterin geçmişte haklı çıkma oranı (+ uzmanlık).
+- **Birebir konuşmada** önce seçtiğin karakter cevap verir. Bilmiyorsa "Bunu ben bilmiyorum; Atlas cevaplasın" der ve bilen cevaplar.
+- Karakterlerin kendi aralarındaki konuşmaları (yardım isteme, birlikte çözme, kitap okuma, bıraktığı sorun) masaya düşer. Kendine verdiği küçük ödevler masayı kalabalık etmesin diye yazılmaz.
+- 👍 / 👎 / ✎ hâlâ aynı; geri bildirim konuşan karakterin güvenilirliğine de işler.
+
+### Gelişim
+- En üstte tek cümlelik özet; altında üç kutu: **bekleyen sorun**, **karakter**, **yeni araç**. Deneme sayısı gösterilmez.
+- **Karakterler ne üzerinde çalışıyor:** sabit yükseklikte, kendi içinde kayan alan; satırlar yerinde güncellenir, sayfa titremez. Süre sınırı yok: karakter sorunu çözene ya da sen **Bırak** diyene kadar uğraşır. 25 başarısız denemeden sonra masada yardım ister; uzmanlığı ve bağı en uygun karakter yardıma gelir.
+- **Gelişim günlüğü:** küçük kayan kutu; **Tüm günlük** bütün kayıtları, çözülen sorun grafiğini, takılmaları ve karantinayı açar.
+- **Ödev ver** ve **Bütün sorunlar** (bırakılanları "Yeniden" ile açabilirsin).
+
+### Lonca sekmesi
+- **Karakterler:** kartlar. Bir karaktere dokununca kimliği, becerileri (dokunup başka karaktere verebilirsin), ＋ Beceri ekle (kod), ＋ Düşünme ekle (kod), hafızası, bağlantıları, önceki sürümleri ve dosyaları aynı sayfada. **＋ Yeni karakter** ile yeni bir karakter doğurursun.
+- **Dosyalar:** bütün dosyalar (karakter klasörleri, araçlar, sistem). **＋ Ortak araç ekle (kod)**: bütün karakterlerin kullanacağı araç.
+- **Kütüphane:** PDF, Word (.docx), .txt, .md, .html, .csv yükle ya da metin yapıştır. Konusuna en uygun karakter okur (istersen sen seçersin), tanımları öğrenir ve masaya ne öğrendiğini yazar. "Propofol nedir" diye sorunca kitabı okuyan karakter (Medica) anlatır. Okuma ortak bir beceridir. Taranmış (resim) PDF'lerde yazı tanıma yok.
+- **Harita:** kavram haritası.
+- Kalıpla (kodsuz) ekleme kaldırıldı: bir şey öğretmek için sohbette ✎ kullan ya da ödev ver.
+
+### Sen
+Adın, ilgi alanların, sevdiklerin, beğendiklerin ve kendin hakkında yazdıkların düzenlenebilir. Sık kullandığın kelimeler kendiliğinden öğrenilir; istemediğini gizleyebilirsin.
+
+### Renkler ve logo
+Koyu kahverengi ve siyah tonları, bakır vurgu. Logo: dokuz renkli karakter noktasıyla çevrili bakır bir "L" (`tasarim/lonca-logo.svg`; Android ikonları ondan üretildi).
 
 ## Yapı: değişmez çekirdek + kendini değiştiren zihin
 
@@ -63,19 +116,13 @@ Glia rastgele denemez:
 - **Çözecek soru yoksa bekler.** Boşuna deneme yapmaz; "yeni bir şey öğretmeni bekliyorum" der. Pili de korur.
 - **Takılan denemeler atılır.** Sonsuz döngüye giren denemeler zihne eklenmez, günlüğe de yazılmaz; yalnızca sayılır. Araçlara çok büyük sayı ya da uzun metin girmez; bu da takılmaları önler.
 
-### Uygulamanın içinden özellik ekleme (Zihin → ＋ Özellik ekle)
+### Uygulamanın içinden kodla ekleme
+- **Beceri / düşünme:** Lonca → bir karakter → ＋ Beceri ekle ya da ＋ Düşünme ekle. Dosya `karakterler/<ad>/beceriler/k-….js` ya da `gelisim/k-….js` olur.
+- **Ortak araç:** Lonca → Dosyalar → ＋ Ortak araç ekle → `araclar/k-….js`.
+- **Dene:** Kod yapay çalıştırma alanında ve sınavda denenir: örneğine ne cevap verdi, bozduğu sorunlar, sözdizimi hatası ya da sonsuz döngü.
+- **Ekle:** `k-` dosyalarını karakterler silmez. Örneğin sorun olur, davranış korunur. Dosyaya dokunup silebilirsin.
 
-- **Kalıpla (kodsuz):** "Mesajda şu sözler geçince" → "şu cevabı versin" (`{ad}` adınla değişir) ya da "şu aracı şuna uygulasın".
-- **Kodla:** Nöron ya da araç kodunu yazarsın; şablonu hazır gelir.
-- **Dene:** Kod yapay çalıştırma alanında ve sınavda denenir. Sonuçta şunlar görünür:
-  - Örneğine ne cevap verdi.
-  - Bozduğu sınav soruları.
-  - Sözdizimi hatası ya da sonsuz döngü.
-- **Ekle:** Dosya zihnin içinde `k-…` adıyla durur (★). Zihin senin dosyalarını silmez. Örneğin sınav sorusu olur, böylece zihin bu davranışı korur.
-- **Eklediklerin:** Gör, koda dök (düzenle) ya da sil.
-
-
-### Metin okuma (sohbette 📄)
+### Metin okuma (Kütüphane ya da sohbette 📚)
 - Metni yapıştır ya da .txt dosyası seç. Zihin okurken şunları yapar:
   - Tanım cümlelerinden kavram öğrenir: "X, ...dır.", "X: ...", "... X denir.", "MAC (minimum alveoler konsantrasyon)".
   - Sık geçen terimleri ve özeti çıkarır.
@@ -83,9 +130,9 @@ Glia rastgele denemez:
   - "MAC nedir"
   - "malign hipertermide erken bulgular neler?" → metindeki en uygun cümleyi kaynağıyla gösterir. Nadir geçen sözlere daha çok önem verir.
   - "metni özetle", "bilmediğin terimler neler", "sevofluran neyle ilgili"
-- **Zihin → Metinler:** okuduğu metinler, özetleri, silme.
-- **Zihin → Harita:** öğrendiği kavramlar ve aralarındaki bağlar. Kendi yerleşim hesabıyla çizilir, kütüphane kullanılmaz.
-- **Sınırı:** Metni insan gibi anlamaz. Cümleleri ve kalıpları kullanır, cevap cümlesini kendisi üretmez. PDF okumaz; metni kopyalayıp yapıştırman gerekir.
+- **Lonca → Kütüphane:** okunan kitaplar, kimin okuduğu, özetleri, silme.
+- **Lonca → Harita:** öğrendiği kavramlar ve aralarındaki bağlar. Kendi yerleşim hesabıyla çizilir, kütüphane kullanılmaz.
+- **Sınırı:** Metni insan gibi anlamaz. Cümleleri ve kalıpları kullanır, cevap cümlesini kendisi üretmez. PDF ve Word'ü okur (pdf.js ve JSZip uygulamanın içinde, internet gerekmez); taranmış PDF'leri okuyamaz.
 
 ### Bağlam
 - "MAC nedir" dedikten sonra "o yaşla nasıl değişir?" diye sorabilirsin. "o / bu / onun / bunu" sözlerini son konuşulan konuyla değiştirir.
@@ -104,7 +151,7 @@ Glia rastgele denemez:
 - **Sohbette 🎤:** Telefonun ses tanıması seni dinler ve yazıya çevirir.
 - **Ayarlar → Ses:** cevapları sesli okur (telefonun Türkçe sesiyle).
 
-### Senin ödevlerin (Gelişim → 📝 Ödev ver)
+### Senin ödevlerin (Gelişim → Ödev ver)
 - Her satıra bir soru yazarsın: `mesaj → cevap` (ya da `mesaj => cevap`). Hepsi tek seferde sınava girer.
 - Çözemediği ödevler için evrim yeni nöron ve araç yazmaya çalışır. Aynı türden 2–3 örnek verirsen ezber yerine kuralı bulur.
 - Zaten çözdüğü ödev de sınavda kalır; ileride yaptığı bir değişiklik o cevabı bozamaz.
@@ -115,7 +162,7 @@ Glia rastgele denemez:
 - Çekirdek yalnızca zihnin **şu an çözemediği** soruları kabul eder. Böylece kolay soru ekleyip sınavı şişiremez.
 - Aynı anda en çok 30 açık ödev olabilir. Ödevler senin sorularını asla silmez.
 
-### Aynı anda çalışan işçiler ve bekçi (Gelişim → Süren işler)
+### Aynı anda çalışan işçiler ve bekçi (Gelişim → Karakterler ne üzerinde çalışıyor)
 - **Konuşma işçisi** gerçek zihindir: seninle konuşur, önerileri kabul eder, hiç uzun iş yapmaz. Bu yüzden zihin ne kadar çalışırsa çalışsın cevabı gecikmez.
 - **Çalışma işçileri** (Ayarlar → Çalışma gücü: düşük 1, orta 2, yüksek çekirdek sayısı kadar, en çok 4) zihnin kopyasıyla aynı anda, süre sınırı olmadan öneri üretip sınar.
 - Her öneri yine tek kapıdan geçer. Öneri sınanırken zihin değiştiyse (başka işçi, senin eklediğin bir şey) öneri zihnin yeni haliyle yeniden sınanır. İki işçi aynı adla (e12 gibi) dosya önerirse sonraki yeni numara alır.
@@ -160,8 +207,10 @@ Glia rastgele denemez:
 
 ### 1) Dosyaları GitHub'a yükle
 
-Yeni, boş bir depo aç, örneğin `zihin`. Zip'in içindekileri deponun **köküne** yükle:
-`www/`, `tohum/`, `araclar/`, `android-ikon/`, `test/`, `.github/`, `package.json`, `capacitor.config.json`, `.gitignore`, `BENIOKU.md`
+Zip'in içindekileri deponun **köküne** yükle:
+`www/`, `tohum/`, `araclar/`, `android-ikon/`, `tasarim/`, `test/`, `.github/`, `package.json`, `capacitor.config.json`, `.gitignore`, `BENIOKU.md`
+
+> **Lonca'ya geçerken önemli:** Depodaki eski `tohum/` ve `www/` klasörlerini önce **sil**, sonra yenilerini yükle. Eski `tohum/noronlar/cevap/` içindeki dosyalar karakter klasörlerine taşındı; eskiler depoda kalırsa derleme onları da pakete koyar ve beceriler iki kez görünür. Telefondaki hafızan bundan etkilenmez; uygulamanın içindeki dosyalar ayrı yerde durur.
 
 - **Spck Editor ile (önerilen):** Zip'i içe aktar (Import ZIP), sonra Git ile depoya gönder (commit + push).
 - **GitHub sitesinden:**
@@ -181,7 +230,7 @@ Bu iki dosyayı **depoya yükleme**, kimseyle paylaşma ve kaybetme. Telefonda b
 ### 3) APK'yı al
 
 - Dosyaları gönderdiğinde (push) GitHub kendiliğinden derlemeye başlar. **Actions** sekmesinde "APK derle" işi 5–10 dakika sürer.
-- Bitince depo ana sayfasında **Releases → Zihin N → Zihin-N.apk** dosyasına dokun ve indir.
+- Bitince depo ana sayfasında **Releases → Lonca N → Lonca-N.apk** dosyasına dokun ve indir.
 - İndirilen dosyayı aç → "bilinmeyen kaynaklardan yükleme" iznini ver → **Yükle**. Xiaomi bir güvenlik taraması gösterebilir; devam et.
 - **Güncelleme:** yeni dosyaları gönder → yeni Release çıkar → yeni APK'yı kur. Eskisinin üzerine kurulur, zihin korunur.
 - Elle başlatmak için: Actions → APK derle → **Run workflow**.
@@ -194,6 +243,18 @@ Tarayıcı sürümünde zihin Chrome'un deposunda durur, otomatik yedek yoktur. 
 ---
 
 ## Denemeler (bilgisayarda yapıldı)
+
+**Lonca çekirdeği (`node test/lonca-cekirdek-denemesi.js`), 4 kez üst üste geçti:**
+- "12 kere 7" → Atlas; "kimsiniz" → Lonca tanıtımı; Mira'ya hesap sorunca Atlas'a yönlendirdi; birebir selamı seçilen karakter verdi.
+- Çoklu cevap: ilk cevap Atlas'tan; Medica farklı cevabıyla ekledi; Luna aynı cevaba katıldı; güveni düşük Nova sustu.
+- Luna "ters yaz" ödevini çözdü, dosyası `karakterler/luna/beceriler/` içine yazıldı, "defter" → "retfed" genelledi.
+- Yeni karakter 4 dosyayla doğdu; karakter kendi kimliğini değiştiremedi; bırakılan sorun sayıldı.
+
+**Lonca arayüzü (`node test/lonca-arayuz-denemesi.js <klasör>`, telefon boyutu):** kanallar, birebir konuşma ve yönlendirme, 👍, ödev, Gelişim (10 saniyede iş kutusunda hiç satır silinip yeniden çizilmedi, sayfa yüksekliği sabit kaldı), Bırak, Tüm günlük, karakter sayfası, beceri ekleme, yeni karakter, Dosyalar, Türkçe PDF ve Word okuma (Medica PDF'den "Propofol", "Sevofluran", "Minimum alveoler konsantrasyon" tanımlarını öğrendi), Harita, Sen, Ayarlar, yeniden açılış. Yatay taşma ve sayfa hatası yok.
+
+**Eski sürümden yükseltme:** Zihin (tohum 6) üzerine Lonca açıldı: e1–e6 ve tohum nöronları karakter klasörlerine taşındı, senin `k-` nöronun yerinde kaldı ve çalıştı, adın ve sevdiğin renk hatırlandı, sınavdaki "Ben Zihin" → "Biz Lonca'yız" oldu, sohbet geçmişi masada göründü.
+
+(`test/telefon-denemesi.js`, `metin-denemesi.js`, `ozellik-denemesi.js` eski Zihin ekranları içindi; artık geçerli değiller, silebilirsin.)
 
 **Paralel çalışma (tarayıcı, telefon boyutu, 2 işçi):** Yeni zihin 60 saniyede sınavı 27/27'den 106/106'ya çıkardı (merak ödevleri dahil). İşçiler çalışırken sohbet cevabı 5–16 ms'de geldi. Sonsuz döngülü bir araç eklendiğinde bekçi önce yardım istedi, sonra işçileri sonlandırdı, ikinci takılmada aracı karantinaya aldı. Sohbet bu sırada hiç takılmadı. Eski sürümden yükseltmede yeni dosyalar eklendi, senin k- dosyan ve hafıza korundu.
 
@@ -218,7 +279,7 @@ Tarayıcı sürümünde zihin Chrome'un deposunda durur, otomatik yedek yoktur. 
   - "araba kelimesinin son harfi" → a
   - "Mehmet nasılsın" → İyiyim Mehmet, sen nasılsın?
 
-**Telefon boyutunda tarayıcı (`test/telefon-denemesi.js`):**
+**Telefon boyutunda tarayıcı (eski Zihin ekranlarıyla):**
 
 - Sohbet, öğretme ve 👍 çalıştı.
 - 20 saniyede 7 kendi nöronu yazdı; sınav 26/26 oldu.
@@ -229,7 +290,9 @@ Tarayıcı sürümünde zihin Chrome'un deposunda durur, otomatik yedek yoktur. 
 ## Dürüst sınırlar
 
 - **APK derlemesini burada deneyemedim:** bu ortamın internet erişimi kapalı. İş akışı Capacitor 6'nın standart adımlarını kullanıyor. İlk derleme hata verirse Actions'taki kırmızı adımın ekran görüntüsünü gönder, düzeltirim. Android'e özgü kısımlar (Belgeler'e yedek, paylaşma) da telefonda ilk kez denenecek.
-- **Zihin sınırlı bir dil anlayışına sahip.** Şunlarla çalışıyor:
+- **Karakterler gerçek bir dil modeli değil.** Kişilikleri kimliklerinde yazılı; cevapları becerilerinden gelir, kişiliğe göre üslup değiştirmezler (henüz).
+- **Profil resmi yok** (ileride).
+- **Lonca sınırlı bir dil anlayışına sahip.** Şunlarla çalışıyor:
   - kalıplar
   - öğrettiklerin
   - mesajdaki sözleri araçlarla işleyen kurallar

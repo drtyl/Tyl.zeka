@@ -100,7 +100,7 @@ function anlamGenelle(o) {
   if (S.ogr.q.length > 400) S.ogr.q = S.ogr.q.slice(-400);
   const q = o.rnd.sec(o.kalanSorular.filter(q => q.adimlar.length === 1 && q.adimlar[0][1])); if (!q) return null;
   const mw = sozler(q.adimlar[0][0]);
-  const yollar = Object.keys(o.dosyalar).filter(y => /^noronlar\/cevap\/[ezc]\d+\.js$/.test(y));
+  const yollar = Object.keys(o.dosyalar).filter(y => /^(noronlar\/cevap|karakterler\/[a-z0-9-]+\/beceriler)\/[ezc]\d+\.js$/.test(y));
   const adaylar = [];
   for (const y of yollar) {
     const n = noronOku(o.dosyalar[y]); if (!n || !Array.isArray(n.tetik)) continue;

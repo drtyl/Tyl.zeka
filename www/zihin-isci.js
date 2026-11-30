@@ -16,10 +16,10 @@ onmessage = function (e) {
     is = d.is || null; nabizAc(d.izle);
     if (d.tur === "rol") { rol = d.rol; cevap = { rol }; }
     else if (d.tur === "yukle") cevap = motor.yukle(d.dosyalar, d.istatistik, d.base, d.karantina);
-    else if (d.tur === "cevapla") cevap = motor.cevapla(d.mesaj, d.zaman);
+    else if (d.tur === "cevapla") cevap = motor.cevapla(d.mesaj, d.zaman, d.karakter);
     else if (d.tur === "geri") cevap = motor.geri(d.g);
     else if (d.tur === "evrim") cevap = motor.evrimAdim(d.butce);
-    else if (d.tur === "teklif") { if (d.istatistik) motor.istatistikAyarla(d.istatistik); if (d.karantina) motor.karantinaEkle(d.karantina); cevap = motor.evrimTeklif(d.butce, d.sinirsiz, d.yasakYontem); }
+    else if (d.tur === "teklif") { if (d.istatistik) motor.istatistikAyarla(d.istatistik); if (d.karantina) motor.karantinaEkle(d.karantina); cevap = motor.evrimTeklif(d.butce, d.sinirsiz, d.yasakYontem, d.odak); }
     else if (d.tur === "sina") { if (d.karantina) motor.karantinaEkle(d.karantina); cevap = motor.teklifSina(d.p, d.sinirsiz); }
     else if (d.tur === "teklifUygula") cevap = motor.teklifUygula(d.teklif);
     else if (d.tur === "anlik") cevap = motor.anlik();
@@ -27,7 +27,16 @@ onmessage = function (e) {
     else if (d.tur === "karantina") cevap = motor.karantinaEkle(d.liste);
     else if (d.tur === "saglik") cevap = motor.saglik();
     else if (d.tur === "bilgi") cevap = motor.bilgi();
-    else if (d.tur === "oku") cevap = motor.oku(d.baslik, d.metin);
+    else if (d.tur === "oku") cevap = motor.oku(d.baslik, d.metin, d.okuyan);
+    else if (d.tur === "yerlestir") cevap = motor.yerlestir();
+    else if (d.tur === "karakterYaz") cevap = motor.karakterYaz(d.id, d.kimlik);
+    else if (d.tur === "noronVer") cevap = motor.noronVer(d.ad, d.kid);
+    else if (d.tur === "geriYukle") cevap = motor.geriYukle(d.degisiklik);
+    else if (d.tur === "sorunBirak") cevap = motor.sorunBirak(d.id, d.birak);
+    else if (d.tur === "isOner") cevap = motor.isOner(d.mesgulSorunlar, d.mesgulKarakterler, d.sira);
+    else if (d.tur === "yardimciOner") cevap = motor.yardimciOner(d.sorunId, d.sahip, d.haric);
+    else if (d.tur === "baglantiGuncelle") cevap = motor.baglantiGuncelle(d.a, d.b, d.delta);
+    else if (d.tur === "kisiGuncelle") cevap = motor.kisiGuncelle(d.alanlar);
     else if (d.tur === "metinSil") cevap = motor.metinSil(d.id);
     else if (d.tur === "odevEkle") cevap = motor.odevEkle(d.liste);
     else if (d.tur === "soruSil") cevap = motor.soruSil(d.id);

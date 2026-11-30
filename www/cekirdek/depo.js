@@ -108,7 +108,7 @@
         const ad = "zihin-yedek-" + new Date().toISOString().slice(0, 10) + ".json";
         await FS.writeFile({ path: ad, data: metin, directory: "CACHE", encoding: "utf8" });
         const u = await FS.getUri({ path: ad, directory: "CACHE" });
-        if (Paylas) { await Paylas.share({ title: "Zihin yedeği", files: [u.uri], url: u.uri }).catch(async () => Paylas.share({ title: "Zihin yedeği", url: u.uri })); return "paylaşıldı"; }
+        if (Paylas) { await Paylas.share({ title: "Lonca yedeği", files: [u.uri], url: u.uri }).catch(async () => Paylas.share({ title: "Lonca yedeği", url: u.uri })); return "paylaşıldı"; }
         return "kaydedildi";
       }
       const b = new Blob([metin], { type: "application/json" }), a = document.createElement("a");

@@ -21,7 +21,7 @@ const iz = s => { s = JSON.stringify(s); let h = 5381; for (let i = 0; i < s.len
 function norm(s) { return String(s || "").replace(/[.,!?;:"'’()—\-–]/g, " ").replace(/\s+/g, " ").trim().split(" ").map(w => w.charAt(0).toLocaleLowerCase("tr") + w.slice(1)).join(" "); }
 function uyuyor(c, b) { c = norm(c); b = norm(b); if (!b) return true; return c === b || (" " + c + " ").includes(" " + b + " "); }
 const mimar = () => Object.assign({ kesif: 0.15, hiz: 0.3, yon: 1, gecmis: [], hakemMaskeIstek: null }, D("kurulMimar"));
-const dosyaYolu = (o, ad) => Object.keys(o.dosyalar).find(y => y.startsWith("noronlar/cevap/") && y.endsWith("/" + ad + ".js"));
+const dosyaYolu = (o, ad) => Object.keys(o.dosyalar).find(y => /^(noronlar\/cevap|karakterler\/[a-z0-9-]+\/beceriler)\//.test(y) && y.endsWith("/" + ad + ".js"));
 const noronOku = kod => { const m = /Z\.noron\(([\s\S]*)\);\s*$/.exec(kod || ""); try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; } };
 const noronYaz = (kod, n) => kod.replace(/Z\.noron\([\s\S]*\);\s*$/, "Z.noron(" + JSON.stringify(n, null, 1) + ");\n");
 

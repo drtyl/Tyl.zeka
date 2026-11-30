@@ -17,6 +17,8 @@ function tanimBul(c) {
   if ((m = /^([A-ZÇĞİÖŞÜa-zçğıöşü0-9\- ]{2,40}?),\s+(.{5,}?)(dır|dir|dur|dür|tır|tir|tur|tür)\.?$/.exec(c))) return [m[1], m[2]];
   if ((m = /^(.{5,}?)\s+(?:'?[ae]|'?y[ae])?\s*([A-ZÇĞİÖŞÜa-zçğıöşü\- ]{2,40}?)\s+denir\.?$/.exec(c))) return [m[2], m[1]];
   if ((m = /^([A-ZÇĞİÖŞÜa-zçğıöşü0-9\- ]{2,40}?)\s+(.{5,}?)\s+olarak tanımlanır\.?$/.exec(c))) return [m[1], m[2]];
+  // "Propofol bir intravenöz anestezik ilaçtır." → propofol: bir intravenöz anestezik ilaç
+  if ((m = /^([A-ZÇĞİÖŞÜ][A-Za-zçğıöşüÇĞİÖŞÜ0-9\-]*(?: [A-Za-zçğıöşüÇĞİÖŞÜ0-9\-]+){0,2}) (bir .{3,80}?)(dır|dir|dur|dür|tır|tir|tur|tür)\.?$/.exec(c))) return [m[1], m[2]];
   return null;
 }
 function kisaltmalar(c) {
@@ -67,7 +69,7 @@ function ara(soru, enCok) {
   const sonuc = [];
   for (const t of tum) {
     let ort = 0, puan = 0; for (const k of q) if (t.k.has(k4(k))) { ort++; puan += Math.log(1 + tum.length / df[k]); }
-    if (ort) sonuc.push({ cumle: t.c, baslik: t.m.baslik, ort, puan, oran: ort / q.length, i: t.i, metin: t.m.id });
+    if (ort) sonuc.push({ cumle: t.c, baslik: t.m.baslik, okuyan: t.m.okuyan || null, ort, puan, oran: ort / q.length, i: t.i, metin: t.m.id });
   }
   return sonuc.sort((a, b) => b.puan - a.puan).slice(0, enCok || 3);
 }

@@ -5,7 +5,7 @@ const YAKIN_FARK = /*ayar*/0.03;      // iki aday bu kadar yakınsa itibarı yü
 const ANLAMADIM = ["Bunu anlamadım. Ne demeliydim?", "Bunu henüz bilmiyorum. Bana ne demem gerektiğini öğretir misin?", "Anlayamadım. Doğru cevabı yazarsan öğrenirim."];
 
 function algila(mesaj, secenek) {
-  const a = { ham: String(mesaj), zaman: secenek.zaman, sinav: !!secenek.sinav, gizli: secenek.gizli || null, beklenti: Z.H.durum.beklenti || null };
+  const a = { ham: String(mesaj), zaman: secenek.zaman, sinav: !!secenek.sinav, gizli: secenek.gizli || null, beklenti: Z.H.durum.beklenti || null, hedef: secenek.karakter || null };
   for (const n of Z.noronlar) if (n.tur === "algi") n.calis(a);
   return a;
 }
@@ -37,6 +37,8 @@ function cevapla(mesaj, secenek) {
   const hakemSecimi = Z.hakem && typeof Z.hakem.sec === "function" ? (() => { try { return Z.hakem.sec(adaylar, a); } catch (e) { return null; } })() : null;
   if (hakemSecimi) s = hakemSecimi;
   else if (s && adaylar[1] && s.guven - adaylar[1].guven < YAKIN_FARK && Z.sablon.itibar(adaylar[1].noron) > Z.sablon.itibar(s.noron)) s = adaylar[1];
+  // LONCA (sistem/lonca.js): bir karakterle birebir konuşuyorsan önce o karakter cevap verir
+  if (Z.lonca && secenek.karakter && !secenek.sinav) { try { s = Z.lonca.hedefSec(adaylar, s, secenek.karakter); } catch (e) {} }
   let sonuc;
   if (!s || s.guven < ESIK) {
     const sira = (Z.H.durum.anlamadim = ((Z.H.durum.anlamadim || 0) + 1)) % ANLAMADIM.length;
@@ -53,6 +55,8 @@ function cevapla(mesaj, secenek) {
   if (!Z.H.durum.beklenti && eski && eski.kalan > 1 && sonuc.anlamadi) Z.H.durum.beklenti = Object.assign({}, eski, { kalan: eski.kalan - 1 });
   sonuc.adaylar = adaylar.slice(0, 5).map(x => ({ noron: x.noron, cevap: x.cevap, guven: Math.round(x.guven * 100) / 100 }));
   sonuc.algi = { kelimeler: a.kelimeler, kokler: a.kokler, sayilar: a.sayilar, soru: a.soru, duygu: a.duygu, baglam: a.baglam || null };
+  // LONCA: konuşan karakter ve öteki karakterlerin eklemeleri (sınavda yalnızca ilk cevap önemlidir)
+  if (Z.lonca && !secenek.sinav) { try { Z.lonca.dagit(sonuc, adaylar, a, secenek); } catch (e) {} }
   return sonuc;
 }
 // Geri bildirim: tur = "iyi" | "kotu" | "duzelt"

@@ -1,4 +1,4 @@
-# Her yüklemede (push) Zihin'in Android uygulamasını (APK) derler ve "Releases" sayfasına koyar.
+# Her yüklemede (push) Lonca'nın Android uygulamasını (APK) derler ve "Releases" sayfasına koyar.
 # Gerekli gizli ayarlar (Settings → Secrets and variables → Actions): ANAHTAR_DOSYASI, ANAHTAR_SIFRESI
 name: APK derle
 on:
@@ -55,16 +55,16 @@ jobs:
             -Pandroid.injected.signing.key.alias=zihin \
             -Pandroid.injected.signing.key.password="$ANAHTAR_SIFRESI"
           mkdir -p ../cikti
-          cp app/build/outputs/apk/release/*.apk ../cikti/Zihin-${{ github.run_number }}.apk
+          cp app/build/outputs/apk/release/*.apk ../cikti/Lonca-${{ github.run_number }}.apk
       - name: APK'yı sakla (Actions)
         uses: actions/upload-artifact@v4
         with:
-          name: Zihin-apk
+          name: Lonca-apk
           path: cikti/*.apk
       - name: Releases sayfasına koy
         uses: softprops/action-gh-release@v2
         with:
           tag_name: surum-${{ github.run_number }}
-          name: Zihin ${{ github.run_number }}
-          body: "Telefondan bu sayfayı açıp aşağıdaki Zihin-${{ github.run_number }}.apk dosyasına dokunun, indirip kurun. Zihin önceki sürümün üzerine kurulur; hafızası korunur."
+          name: Lonca ${{ github.run_number }}
+          body: "Telefondan bu sayfayı açıp aşağıdaki Lonca-${{ github.run_number }}.apk dosyasına dokunun, indirip kurun. Lonca önceki sürümün üzerine kurulur; hafızası korunur."
           files: cikti/*.apk

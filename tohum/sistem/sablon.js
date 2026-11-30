@@ -68,7 +68,9 @@ Z.sablon = {
   sar(n) {
     const calis = n.calis || (YAPILAR[n.yapi] ? YAPILAR[n.yapi](n) : null);
     if (!calis) throw new Error(n.ad + ": çalışma biçimi yok");
-    const sarili = Object.assign({}, n, {
+    // hangi dosyadan geldi, hangi karakterin klasöründe (karakterler/<id>/...)
+    const dosya = Z._dosya || null, km = /^karakterler\/([a-z0-9-]+)\//.exec(dosya || "");
+    const sarili = Object.assign({}, n, { dosya, karakter: km ? km[1] : (n.karakter || null),
       calis(a) {
         let r; try { r = calis.call(sarili, a, Z); } catch (e) { return null; }
         if (!r || n.tur !== "cevap") return r;

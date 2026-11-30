@@ -2,10 +2,10 @@
   "name": "zihin",
   "version": "1.0.0",
   "private": true,
-  "description": "Zihin — telefonda yaşayan, kendi kendine gelişen yapay zeka (Capacitor ile Android uygulaması)",
+  "description": "Lonca — telefonda yaşayan, birlikte gelişen karakterler (Capacitor ile Android uygulaması)",
   "scripts": {
     "tohum": "node araclar/tohum-paketle.js",
-    "deneme": "node test/zihin-deneme.js 300"
+    "deneme": "node test/zihin-deneme.js 300 && node test/lonca-cekirdek-denemesi.js"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.0",

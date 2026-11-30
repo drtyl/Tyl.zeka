@@ -2,7 +2,7 @@
 // Görevleri: zihni dosyalarından başlatmak, işçiyle konuşmak, kendini geliştirmesini sürdürmek,
 // her değişikliği kaydetmek (gelişim günlüğü), sürüm tutmak, bozulursa geri dönmek (güvenli açılış) ve yedek almak.
 (function (kok) {
-  const TOHUM_SURUM = 7;
+  const TOHUM_SURUM = 8;
   const Z_ON = "zihin/", GUNLUK = "cekirdek/gunluk.json", IST = "cekirdek/istatistik.json", SURUMLER = "cekirdek/surumler.json", ACILIS = "cekirdek/acilis.json", AYAR = "cekirdek/ayarlar.json";
   const json = (y, varsayilan) => { try { const s = Depo.oku(y); return s ? JSON.parse(s) : varsayilan; } catch (e) { return varsayilan; } };
   const bekle = ms => new Promise(r => setTimeout(r, ms));
@@ -36,6 +36,11 @@
     return p;
   }
   const zihinDosyalari = () => { const o = Depo.hepsi(Z_ON, true); for (const y in o) if (y.startsWith("sohbet/")) delete o[y]; return o; };
+  // Sahipsiz evrim dosyalarını uzmanlığına göre karakterlerin klasörüne taşı (bir kez; sonra yeni doğanlar zaten yerinde doğar)
+  async function yerlestir() {
+    const r = await iste("yerlestir", {}, 60000);
+    if (r.ok && r.cevap.sonuc.tasinan) { await yazilariUygula(r.cevap.yazilar); anlikBellek = null; gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Nöronlar karakterlere dağıtıldı", ayrinti: r.cevap.sonuc.tasinan + " nöron ve araç, uzmanlığına göre bir karakterin klasörüne yerleşti." }); }
+  }
   async function zihinYukle() {
     isciAc();
     const r = await iste("yukle", { dosyalar: zihinDosyalari(), istatistik: json(IST, {}).glia || {}, karantina: (json(KARANTINA_Y, { araclar: [] }).araclar || []) }, 60000);
@@ -124,6 +129,16 @@
     }
     return n;
   }
+  // LONCA'ya geçiş: başlangıç nöronları karakter klasörlerine taşındı (eski yerleri silinir); kimlik sorusu yeni adla
+  async function loncayaGec() {
+    for (const y in kok.TOHUM) {
+      const m = /^karakterler\/[a-z0-9-]+\/beceriler\/([\w-]+\.js)$/.exec(y); if (!m) continue;
+      const eski = Z_ON + "noronlar/cevap/" + m[1];
+      if (Depo.var(eski) && !(("noronlar/cevap/" + m[1]) in kok.TOHUM)) await Depo.sil(eski);
+    }
+    const S = Z_ON + "sinav/sorular.json", l = json(S, null);
+    if (Array.isArray(l)) { let d = false; for (const q of l) for (const a of q.adimlar || []) if (a[1] === "Ben Zihin") { a[1] = "Biz Lonca'yız"; d = true; } if (d) Depo.yaz(S, JSON.stringify(l, null, 1)); }
+  }
   async function baslat() {
     await Depo.ac();
     karantina = json(KARANTINA_Y, { araclar: [], yontemler: [] }); karantina.araclar = karantina.araclar || []; karantina.yontemler = karantina.yontemler || [];
@@ -139,7 +154,7 @@
       Depo.yaz("cekirdek/tohum-surum.json", String(TOHUM_SURUM));
     } else if (Depo.oku("cekirdek/tohum-surum.json") !== String(TOHUM_SURUM)) {
       surumAl("Uygulama güncellemesinden önce");
-      const n = await tohumla(true), y = await sistemYukselt(); Depo.yaz("cekirdek/tohum-surum.json", String(TOHUM_SURUM));
+      const n = await tohumla(true), y = await sistemYukselt(); await loncayaGec(); Depo.yaz("cekirdek/tohum-surum.json", String(TOHUM_SURUM));
       if (n || y) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Uygulama güncellendi", ayrinti: (n ? n + " yeni başlangıç dosyası eklendi. " : "") + (y ? y + " başlangıç kod dosyası yenilendi (zihnin kendi ayarları ve kendi yazdıkları korundu)." : "") });
     }
     const acilis = json(ACILIS, {});
@@ -148,7 +163,7 @@
     }
     await Depo.yaz(ACILIS, JSON.stringify(Object.assign(acilis, { deniyor: true })));
     let y;
-    try { y = await zihinYukle(); await saglikDenetle(); }
+    try { y = await zihinYukle(); await saglikDenetle(); await yerlestir(); }
     catch (e) {
       // Zihin açılamadı: son sağlam sürüme, o da olmazsa başlangıç koduna dön (hafıza korunur)
       gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: "Zihin açılamadı", ayrinti: e.message });
@@ -167,9 +182,9 @@
     const farkli = !l.length || JSON.stringify(l[l.length - 1].dosyalar) !== JSON.stringify(kodDosyalari());
     const sonSaglam = farkli ? surumAl(ilk ? "Doğum" : l.length ? "Sağlam açılış" : "İlk sağlam hal") : l[l.length - 1].no;
     await Depo.yaz(ACILIS, JSON.stringify({ deniyor: false, sonSaglam: l.length ? sonSaglam : sonSaglam, tarih: new Date().toISOString() }));
-    if (ilk) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Zihin doğdu", ayrinti: C.durum.noronSayisi + " nöron, " + C.durum.aracSayisi + " araç, sınav " + C.durum.sinav.gecen + "/" + C.durum.sinav.toplam });
+    if (ilk) gunlukEkle({ tur: "dogum", duzey: "sistem", baslik: "Lonca kuruldu", ayrinti: C.durum.noronSayisi + " nöron, " + C.durum.aracSayisi + " araç, sınav " + C.durum.sinav.gecen + "/" + C.durum.sinav.toplam });
     const ist = json(IST, {}); C.durum.evrimAdim = ist.adim || 0; C.durum.kabul = ist.kabul || 0;
-    C.durum.hazir = true; yay("durum", C.durum);
+    C.durum.hazir = true; yay("durum", C.durum); durumTazele();
     if (!Depo.yerli) for (const h of json(HAT, [])) webKur(h);
     sonIst = json(IST, {}).glia || null;
     evrimBaslat();
@@ -190,32 +205,54 @@
     const y = Z_ON + "sohbet/" + gun() + ".json", l = json(y, []);
     l.push(k); Depo.yaz(y, JSON.stringify(l));
   }
-  function sohbetGecmisi(kac) {
+  // Konuşmalar kanallara ayrılır: "masa" = Lonca masası (herkes), karakter id'si = o karakterle birebir
+  const kanalOf = k => k.kanal || "masa";
+  function sohbetGecmisi(kac, kanal) {
     const gunler = Depo.yollar(Z_ON + "sohbet/").sort().reverse(); let l = [];
-    for (const g of gunler) { l = json(g, []).concat(l); if (l.length >= kac) break; }
+    for (const g of gunler) { l = json(g, []).filter(x => !kanal || kanalOf(x) === kanal).concat(l); if (l.length >= kac) break; }
     return l.slice(-kac);
   }
+  // Son mesajlar (kanal listesinde önizleme ve okunmamış sayısı için)
+  function kanalOzeti() {
+    const gunler = Depo.yollar(Z_ON + "sohbet/").sort().reverse().slice(0, 7), o = {};
+    for (const g of gunler) for (const x of json(g, [])) { const k = kanalOf(x); if (!o[k] || o[k].t < x.t) o[k] = x; }
+    return o;
+  }
+  // Lonca masasına karakterlerin kendi aralarındaki konuşmaları (yardım ilanları, sonuçlar) düşer
+  function masaYaz(karakter, metin, ek) {
+    const k = Object.assign({ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kanal: "masa", kim: "karakter", karakter, metin, t: new Date().toISOString(), tur: "pano" }, ek || {});
+    sohbetEkle(k); yay("sohbet", k); return k;
+  }
   let mesgul = 0;
-  async function cevapla(mesaj) {
+  // Mesajına cevap: önce (birebirde) yönlendirme, sonra konuşan karakterin cevabı, ardından öteki karakterlerin eklemeleri
+  async function cevapla(mesaj, kanal) {
     mesgul++;
+    kanal = kanal || "masa";
     try {
-      const zaman = new Date().toISOString();
-      let r = await iste("cevapla", { mesaj, zaman }, 8000);
+      const zaman = new Date().toISOString(), karakter = kanal === "masa" ? null : kanal;
+      let r = await iste("cevapla", { mesaj, zaman, karakter }, 8000);
       if (!r.ok) {
         if (r.zamanAsimi || zihinYok(r)) {
-          gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: r.zamanAsimi ? "Cevap verirken takıldı" : "Zihin çalışmıyordu", ayrinti: r.hata + " — zihin yeniden kuruluyor." });
-          if (await zihinKurtar(r.hata)) { const r2 = await iste("cevapla", { mesaj, zaman }, 8000); if (r2.ok) r = r2; }
+          gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: r.zamanAsimi ? "Cevap verirken takıldı" : "Zihin çalışmıyordu", ayrinti: r.hata + " — yeniden kuruluyor." });
+          if (await zihinKurtar(r.hata)) { const r2 = await iste("cevapla", { mesaj, zaman, karakter }, 8000); if (r2.ok) r = r2; }
         }
-        if (!r.ok) return { cevap: "Bir sorun oldu, düşünemedim (" + r.hata + "). Tekrar dener misin?", hata: true };
+        if (!r.ok) return { mesajlar: [{ kim: "sistem", metin: "Bir sorun oldu, düşünemedim (" + r.hata + "). Tekrar dener misin?" }], hata: true };
       }
       await yazilariUygula(r.cevap.yazilar);
       const s = r.cevap.sonuc;
-      const id = "m" + Date.now().toString(36);
-      sohbetEkle({ id: id + "s", kim: "sen", metin: mesaj, t: zaman });
-      sohbetEkle({ id, kim: "zihin", metin: s.cevap, t: new Date().toISOString(), noron: s.noron, guven: s.guven, anlamadi: !!s.anlamadi, kalip: s.kalip, soru: mesaj });
+      const id = "m" + Date.now().toString(36), t = () => new Date().toISOString();
+      sohbetEkle({ id: id + "s", kanal, kim: "sen", metin: mesaj, t: zaman });
+      const mesajlar = [];
+      if (s.yonlendiren) { const y = { id: id + "y", kanal, kim: "karakter", karakter: s.yonlendiren.karakter, metin: s.yonlendiren.metin, t: t(), tur: "yonlendirme" }; sohbetEkle(y); mesajlar.push(y); }
+      const ana = { id, kanal, kim: "karakter", karakter: s.karakter || null, metin: s.cevap, t: t(), noron: s.noron, guven: s.guven, anlamadi: !!s.anlamadi, kalip: s.kalip, soru: mesaj, adaylar: s.adaylar, algi: s.algi };
+      sohbetEkle(Object.assign({}, ana, { adaylar: undefined, algi: undefined })); mesajlar.push(ana);
+      (s.ekler || []).forEach((e, i) => {
+        const yan = { id: id + "e" + i, kanal, kim: "karakter", karakter: e.karakter, metin: e.cevap, t: t(), noron: e.noron || null, guven: e.guven, soru: e.tur === "katilim" ? undefined : mesaj, yanit: e.yanit, tur: e.tur };
+        sohbetEkle(yan); mesajlar.push(yan);
+      });
       let eylemSonuc = null;
       if (s.eylem && s.eylem.tur === "hatirlat") eylemSonuc = await hatirlatKur(s.eylem);
-      return Object.assign({ id, soru: mesaj, eylemSonuc }, s);
+      return { mesajlar, eylemSonuc, cevap: s.cevap, karakter: s.karakter };
     } finally { mesgul--; }
   }
   async function geriBildir(g) {
@@ -230,7 +267,7 @@
       if (m) { m.geri = g.tur; if (g.dogru) m.dogru = g.dogru; Depo.yaz(y, JSON.stringify(l)); }
       const tur = { iyi: "👍 beğendin", kotu: "👎 beğenmedin", duzelt: "✎ doğrusunu öğrettin" }[g.tur];
       gunlukEkle({ tur: "ogrenme", duzey: "öğrenme", baslik: tur + ": \"" + kisalt(g.mesaj, 40) + "\"", ayrinti: g.dogru ? "Doğrusu: " + kisalt(g.dogru, 80) + " — sınav sorusu oldu; kural bulmaya çalışacağım." : g.tur === "kotu" ? "Bu cevabı bir daha vermemek sınavıma eklendi." : "Bu cevap sınavıma eklendi." });
-      const s = await iste("bilgi", {}, 8000); if (s.ok) durumGuncelle({ sinav: s.cevap.sinav });
+      const s = await iste("bilgi", {}, 8000); if (s.ok) { durumGuncelle({ sinav: s.cevap.sinav }); C.durum.sorunlar = s.cevap.sorunlar; yay("durum", C.durum); }
       return r.cevap.sonuc;
     } finally { mesgul--; }
   }
@@ -252,8 +289,77 @@
   function karantinaKaydet() { Depo.yaz(KARANTINA_Y, JSON.stringify(karantina)); }
   function takilmaEkle(k) { const l = json(TAKILMALAR, []); l.unshift(Object.assign({ t: new Date().toISOString() }, k)); if (l.length > 50) l.length = 50; Depo.yaz(TAKILMALAR, JSON.stringify(l)); yay("isciler", isciOzet()); }
   function isciOzet() {
-    return isciler.map(I => ({ ad: I.ad, durum: I.durum, yardimci: !!I.yardimciIcin, is: I.is ? { baslik: I.is.baslik, sure: Date.now() - I.is.bas, yer: I.yer, nabiz: Date.now() - I.sonNabiz } : null, tamam: I.tamam, kabul: I.kabul }));
+    return isciler.map(I => {
+      const A = I.atama;
+      return { id: I.id, ad: I.ad, durum: I.durum, yardimci: !!I.yardimciIcin, nabiz: Date.now() - I.sonNabiz, yer: I.yer,
+        atama: A ? { karakter: A.karakter, yardimci: A.yardimci || null, sorun: A.sorun ? { id: A.sorun.id, mesaj: A.sorun.mesaj } : null, bosta: !!A.bosta, sure: Date.now() - new Date(A.bas).getTime(), son: A.son || "" } : null };
+    });
   }
+  // ---------- KARAKTERLERİN İŞLERİ: her çalışma işçisi bir karakteri bir sorun üzerinde çalıştırır ----------
+  // Karakter sorunu çözene ya da sen "bırak" diyene kadar o sorunda kalır (süre sınırı yok). Takılırsa Lonca masasında
+  // yardım ister; uzmanlığı ve bağlantısı en uygun karakter yardıma gelir. İşe yarayan yardım ikisinin bağını güçlendirir.
+  const ISLER = "cekirdek/isler.json", YARDIM_ESIGI = 25;
+  const kAd = id => ((C.durum.karakterler || []).find(k => k.id === id) || {}).ad || id;
+  function islerKaydet() { Depo.yaz(ISLER, JSON.stringify(isciler.filter(I => I.atama && !I.yardimciIcin).map(I => I.atama))); }
+  let bekleyenAtamalar = null, bostaSira = 0;
+  async function isAta(I) {
+    if (bekleyenAtamalar === null) bekleyenAtamalar = json(ISLER, []).filter(a => a && a.karakter);
+    const mesgulS = isciler.filter(x => x !== I && x.atama && x.atama.sorun).map(x => x.atama.sorun.id);
+    const mesgulK = isciler.filter(x => x !== I && x.atama).map(x => x.atama.karakter);
+    while (bekleyenAtamalar.length) { const a = bekleyenAtamalar.shift(); if (!a.sorun || !mesgulS.includes(a.sorun.id)) return a; }
+    const r = await iste("isOner", { mesgulSorunlar: mesgulS, mesgulKarakterler: mesgulK, sira: bostaSira++ }, 15000);
+    if (!r.ok || !r.cevap || !r.cevap.karakter) return null;
+    const o = r.cevap, a = { karakter: o.karakter, sorun: o.sorun || null, bosta: !!o.bosta, bas: new Date().toISOString(), deneme: 0, basarisiz: 0, yardimci: null, yardimciBasarisiz: 0, yardimEden: [] };
+    // (masayı kalabalık etmemek için "alıyorum" yazılmaz; işler Gelişim sayfasında görünür)
+    return a;
+  }
+  async function isSonucu(I, A, T, u) {
+    const s = u.sonuc || {};
+    if (A.bosta) { A.deneme++; A.son = s.baslik || ""; if (A.deneme >= 5) I.atama = null; return; }
+    const cozuldu = s.odakCozuldu || T.odakCozuldu;
+    if (cozuldu || T.odakYok || s.odakYok) {
+      if (cozuldu) {
+        const yardimla = A.yardimci && T.karakter === A.yardimci && s.kabul;
+        if (yardimla) {
+          await iste("baglantiGuncelle", { a: A.karakter, b: A.yardimci, delta: 1 }, 8000).then(r => r.ok && yazilariUygula(r.cevap.yazilar));
+          masaYaz(A.yardimci, "Çözdüm! “" + kisalt(A.sorun.mesaj, 50) + "” artık doğru cevaplanıyor.", { tur: "is", yanitlanan: A.karakter });
+          masaYaz(A.karakter, "Sağ ol " + kAd(A.yardimci) + ", birlikte çözdük.", { tur: "is" });
+        } else if (!A.sorun.kendi) masaYaz(A.karakter, "“" + kisalt(A.sorun.mesaj, 60) + "” sorununu çözdüm. ✓", { tur: "is" });   // kendi verdiği ödevler masaya yazılmaz
+      }
+      I.atama = null; islerKaydet(); return;
+    }
+    A.deneme++; A.son = s.baslik || "";
+    const deneyen = T.karakter || A.karakter;
+    if (!s.kabul) { if (deneyen === A.yardimci) A.yardimciBasarisiz++; else A.basarisiz++; }
+    // Takıldı: yardım iste
+    if (!A.yardimci && A.basarisiz >= YARDIM_ESIGI) {
+      const r = await iste("yardimciOner", { sorunId: A.sorun.id, sahip: A.karakter, haric: A.yardimEden || [] }, 8000);
+      const y = r.ok ? r.cevap : null;
+      masaYaz(A.karakter, "“" + kisalt(A.sorun.mesaj, 60) + "” sorununda takıldım. Yardım edebilecek var mı?", { tur: "yardim" });
+      if (y) { A.yardimci = y; A.yardimciBasarisiz = 0; masaYaz(y, "Ben bakayım " + kAd(A.karakter) + ".", { tur: "yardim", yanitlanan: A.karakter }); }
+      A.basarisiz = 0;
+    }
+    // Yardımcı da çözemedi: teşekkür edip ayrılır; sorun sahibinde kalır, sonra başka biri yardıma gelebilir
+    if (A.yardimci && A.yardimciBasarisiz >= YARDIM_ESIGI) {
+      masaYaz(A.yardimci, "Ben de çözemedim, kusura bakma " + kAd(A.karakter) + ". Sende kalsın.", { tur: "yardim", yanitlanan: A.karakter });
+      A.yardimEden = (A.yardimEden || []).concat([A.yardimci]).slice(-8); A.yardimci = null; A.yardimciBasarisiz = 0;
+    }
+    islerKaydet();
+  }
+  // Sen "bırak" dersen karakter o sorunu bırakır; sorun "bırakılanlar"a geçer, istersen yeniden açabilirsin
+  async function isBirak(isciId) {
+    const I = isciler.find(x => x.id === isciId); if (!I || !I.atama) return false;
+    const A = I.atama; I.atama = null;
+    for (const x of isciler) if (x.atama === A) x.atama = null;
+    if (A.sorun) {
+      const r = await iste("sorunBirak", { id: A.sorun.id, birak: true }, 8000); if (r.ok) await yazilariUygula(r.cevap.yazilar);
+      masaYaz(A.karakter, "Doktor Bey'in isteğiyle “" + kisalt(A.sorun.mesaj, 60) + "” sorununu bıraktım.", { tur: "is" });
+      anlikBellek = null;
+    }
+    islerKaydet(); durumTazele(); yay("isciler", isciOzet());
+    return true;
+  }
+  async function sorunDevam(id) { const r = await iste("sorunBirak", { id, birak: false }, 8000); if (r.ok) { await yazilariUygula(r.cevap.yazilar); anlikBellek = null; durumTazele(); } return r.ok; }
   function calismaIsciAc(ad) {
     const I = { id: ++isciNo, ad: ad || ("İşçi " + isciNo), w: new Worker("zihin-isci.js"), bekleyen: new Map(), no: 0, durum: "açılıyor", base: null, yukT: 0, sonNabiz: Date.now(), yer: "", is: null, tamam: 0, kabul: 0 };
     I.w.onmessage = e => {
@@ -312,8 +418,14 @@
         const a = await guncelAnlik();
         if (!I.base || I.base.kod !== a.base.kod || I.yukT < a.t) await isciYukle(I, a);
         if (I.kapandi) return;
-        I.durum = "çalışıyor"; I.is = { id: ++isNo, baslik: "gelişim önerisi arıyor", bas: Date.now() }; yay("isciler", isciOzet());
-        const r = await I.istek("teklif", { butce: h.butce, sinirsiz: true, istatistik: sonIst, karantina: karantina.araclar, yasakYontem: yontemYasak() });
+        if (!I.atama) { I.atama = await isAta(I); islerKaydet(); }
+        const A = I.atama;
+        if (!A) { bos = true; continue; }
+        // yardımcı varsa sırayla bir sahibi, bir yardımcısı dener
+        const deneyen = A.yardimci && A.deneme % 2 === 1 ? A.yardimci : A.karakter;
+        const odak = A.bosta ? { karakter: deneyen, bosta: true } : { karakter: deneyen, sahip: A.karakter, sorun: A.sorun.id };
+        I.durum = "çalışıyor"; I.is = { id: ++isNo, baslik: A.bosta ? kAd(deneyen) + " boşta: kendine iş arıyor" : kAd(deneyen) + ": “" + kisalt(A.sorun.mesaj, 40) + "”", bas: Date.now() }; yay("isciler", isciOzet());
+        const r = await I.istek("teklif", { butce: h.butce, sinirsiz: true, istatistik: sonIst, karantina: karantina.araclar, yasakYontem: yontemYasak(), odak });
         if (I.kapandi && !r.ok) return;
         if (!r.ok) { if (r.sonlandi) return; I.durum = "hata"; await bekle(2000); continue; }
         let T = r.cevap;
@@ -334,6 +446,8 @@
         I.tamam++;
         bos = !!(u.cevap.sonuc && u.cevap.sonuc.bekle);
         await evrimSonucu(u.cevap);
+        if (I.atama === A) await isSonucu(I, A, T, u.cevap);
+        if (bos && A.bosta) I.atama = null;
       } catch (e) { console.warn(e); await bekle(3000); }
       finally { if (!I.kapandi) { I.durum = "boşta"; I.is = null; yay("isciler", isciOzet()); } }
     }
@@ -348,7 +462,7 @@
         // 1) Yardım iste: yerine yardımcı işçi açılır, iş sürer; takılana ek süre
         I.durum = "yardım"; I.yardimT = simdi; I.takildigiYer = I.yer;
         const hedef = GUC()[C.ayar.guc] || GUC().orta;
-        if (isciler.length < hedef * 2) { const Y = calismaIsciAc(I.ad.replace(/ \(yardımcı\)$/, "") + " (yardımcı)"); Y.yardimciIcin = I.id; isciDongusu(Y); I.yardimci = Y; }
+        if (isciler.length < hedef * 2) { const Y = calismaIsciAc(I.ad.replace(/ \(yardımcı\)$/, "") + " (yardımcı)"); Y.yardimciIcin = I.id; Y.atama = I.atama; isciDongusu(Y); I.yardimci = Y; }
         gunlukEkle({ tur: "koruma", duzey: "koruma", baslik: I.ad + " takıldı, yardım istedi", ayrinti: "Son yeri: " + (I.yer || "bilinmiyor") + ". " + (I.yardimci ? "Yerine yardımcı işçi çalışmaya başladı; " : "") + "takılan işçiye " + Math.round(EK_SURE_MS / 1000) + " sn ek süre verildi." });
         yay("isciler", isciOzet());
       } else if (I.durum === "yardım") {
@@ -398,12 +512,14 @@
       // Sürüm: yapı/sistem değişikliğinden önce ve her 10 kabulde bir
       let oncekiSurum = null;
       if (yapisal || ist.kabul % 10 === 1) oncekiSurum = surumAl("Değişiklikten önce: " + s.baslik);
+      karakterSurumuKaydet(kodYazisi, s.baslik);
       await yazilariUygula(kodYazisi);
+      durumTazele();
       C.durum.sinav = { gecen: s.puanSonra, toplam: s.toplam };
       if (s.noronSayisi) { C.durum.noronSayisi = s.noronSayisi; C.durum.aracSayisi = s.aracSayisi; }
       ist.kesif = (ist.kesif || 0) + (s.tur === "kesif" ? 1 : 0);
       const onemli = s.tur !== "kesif" && !(s.tur === "budama" && /kesif/.test(s.baslik));
-      if (onemli) gunlukEkle({ tur: "evrim", duzey: s.duzey || "nöron", baslik: s.baslik, ayrinti: s.ayrinti + (s.cozulen && s.cozulen.length ? " · Artık çözebildiği: " + s.cozulen.map(x => "\"" + kisalt(x, 40) + "\"").join(", ") : ""), puan: s.puanOnce + "→" + s.puanSonra + "/" + s.toplam, dosyalar: s.dosyalar });
+      if (onemli) gunlukEkle({ tur: "evrim", duzey: s.duzey || "nöron", karakter: s.karakter || null, baslik: s.baslik, ayrinti: s.ayrinti + (s.cozulen && s.cozulen.length ? " · Artık çözebildiği: " + s.cozulen.map(x => "\"" + kisalt(x, 40) + "\"").join(", ") : ""), puan: s.puanOnce + "→" + s.puanSonra + "/" + s.toplam, dosyalar: s.dosyalar });
       ist.sinavGecmisi = (ist.sinavGecmisi || []).concat([{ t: new Date().toISOString(), g: s.puanSonra, n: s.toplam }]).slice(-200);
       if (yapisal) {
         try { await saglikDenetle(); }
@@ -511,19 +627,61 @@
   const dinlemeVar = () => Depo.yerli || !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
   // ---------- METİN OKUMA ----------
-  async function oku(baslik, metin) {
+  // KÜTÜPHANE: kitabı konusuna en uygun karakter (ya da senin seçtiğin) okur; ne öğrendiğini Lonca masasına yazar
+  async function oku(baslik, metin, okuyan) {
     mesgul++;
     try {
-      const r = await iste("oku", { baslik, metin }, 30000);
-      if (!r.ok) return { hata: r.zamanAsimi ? "Metin çok uzun sürdü." : r.hata };
-      await yazilariUygula(r.cevap.yazilar);
+      const r = await iste("oku", { baslik, metin, okuyan }, 120000);
+      if (!r.ok) return { hata: r.zamanAsimi ? "Kitap çok uzun sürdü." : r.hata };
+      await yazilariUygula(r.cevap.yazilar); anlikBellek = null;
       const s = r.cevap.sonuc;
       if (!s.hata) {
-        gunlukEkle({ tur: "ogrenme", duzey: "öğrenme", baslik: "Metin okudu: " + s.baslik, ayrinti: s.cumleSayisi + " cümle · " + s.tanimlar.length + " yeni tanım" + (s.tanimlar.length ? " (" + s.tanimlar.slice(0, 6).join(", ") + ")" : "") });
-        sohbetEkle({ id: "o" + Date.now().toString(36), kim: "sistem", metin: "📄 \"" + s.baslik + "\" okundu: " + s.cumleSayisi + " cümle, " + s.tanimlar.length + " yeni tanım.", t: new Date().toISOString() });
+        gunlukEkle({ tur: "ogrenme", duzey: "öğrenme", karakter: s.okuyan, baslik: "Kitap okudu: " + s.baslik, ayrinti: s.cumleSayisi + " cümle · " + s.tanimlar.length + " yeni tanım" + (s.tanimlar.length ? " (" + s.tanimlar.slice(0, 6).join(", ") + ")" : "") });
+        masaYaz(s.okuyan || "orion", "📚 \"" + s.baslik + "\" kitabını okudum: " + s.cumleSayisi + " cümle" + (s.tanimlar.length ? ", " + s.tanimlar.length + " yeni tanım öğrendim (" + s.tanimlar.slice(0, 5).join(", ") + (s.tanimlar.length > 5 ? "…" : "") + ")" : "") + ". Sık geçenler: " + (s.terimler || []).slice(0, 6).join(", ") + ".");
       }
       return s;
     } finally { mesgul--; }
+  }
+  // ---------- KARAKTERLER ----------
+  const KS = id => "cekirdek/karakter-surumleri/" + id + ".json";
+  // Karakterin dosyaları değişmeden önce eski hallerini sakla (karakter sayfasındaki "önceki sürümler")
+  function karakterSurumuKaydet(yazilar, baslik) {
+    const gr = {};
+    for (const y in yazilar || {}) {
+      const m = /^karakterler\/([a-z0-9-]+)\/(.+)$/.exec(y); if (!m) continue;
+      if (/^(hafiza|uyeler|baglantilar)\.json$/.test(m[2])) continue;
+      const eski = Depo.oku(Z_ON + y); if (eski === yazilar[y]) continue;
+      (gr[m[1]] = gr[m[1]] || {})[y] = eski === null || eski === undefined ? null : eski;
+    }
+    for (const id in gr) { const l = json(KS(id), []); l.push({ t: new Date().toISOString(), baslik: baslik || "değişiklik", dosyalar: gr[id] }); while (l.length > 20) l.shift(); Depo.yaz(KS(id), JSON.stringify(l)); }
+  }
+  async function karakterIstek(tur, veri, baslik) {
+    const r = await iste(tur, veri, 20000);
+    if (!r.ok) return { hata: r.hata };
+    karakterSurumuKaydet(r.cevap.yazilar, baslik);
+    await yazilariUygula(r.cevap.yazilar); anlikBellek = null; durumTazele();
+    return r.cevap.sonuc;
+  }
+  const karakterDogur = kimlik => karakterIstek("karakterYaz", { id: (kimlik.id || kimlik.ad || "").toLocaleLowerCase("tr").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u").replace(/[^a-z0-9-]/g, ""), kimlik }, "Doğdu").then(r => { if (r && r.yeni) { masaYaz(r.id, "Merhaba Lonca! Ben " + kimlik.ad + (kimlik.uzmanlik ? "; " + kimlik.uzmanlik + " benim işim." : ".")); gunlukEkle({ tur: "senin", duzey: "senin", karakter: r.id, baslik: "Yeni karakter doğdu: " + kimlik.ad, ayrinti: kimlik.uzmanlik || "" }); } return r; });
+  const kimlikYaz = (id, kimlik) => karakterIstek("karakterYaz", { id, kimlik }, "Kimlik düzenlendi");
+  const noronVer = (ad, kid) => karakterIstek("noronVer", { ad, kid }, ad + " bu karaktere verildi");
+  async function karakterSurumeDon(id, i) {
+    const l = json(KS(id), []), s = l[i]; if (!s) return { hata: "sürüm yok" };
+    const r = await karakterIstek("geriYukle", { degisiklik: s.dosyalar }, "Önceki sürüme dönüldü (" + new Date(s.t).toLocaleString("tr-TR") + ")");
+    if (!r.hata) gunlukEkle({ tur: "senin", duzey: "senin", karakter: id, baslik: "Karakter önceki sürümüne döndü", ayrinti: s.baslik });
+    return r;
+  }
+  const kisiGuncelle = alanlar => karakterIstek("kisiGuncelle", { alanlar });
+  // Gelişim sayfası için özet bilgiler (sorunlar, karakterler, yeni araçlar) — sık değil, gerektiğinde
+  let tazeleZamanlayici = null;
+  function durumTazele() {
+    clearTimeout(tazeleZamanlayici);
+    tazeleZamanlayici = setTimeout(async () => {
+      const r = await iste("bilgi", {}, 15000); if (!r.ok) return;
+      const b = r.cevap; C.durum.sorunlar = b.sorunlar; C.durum.karakterSayisi = b.karakterler.length; C.durum.yeniArac = b.yeniAracSayisi;
+      C.durum.karakterler = b.karakterler.map(k => ({ id: k.id, ad: k.kimlik.ad || k.id, renk: k.kimlik.renk || "#c98c5a", simge: k.kimlik.simge || (k.kimlik.ad || k.id).charAt(0).toUpperCase(), uzmanlik: k.kimlik.uzmanlik || "" }));
+      yay("durum", C.durum);
+    }, 400);
   }
   // Senin ödevlerin: "mesaj → cevap" satırları sınava eklenir
   async function odevEkle(liste) {
@@ -531,11 +689,12 @@
     try {
       const r = await iste("odevEkle", { liste }, 20000); if (!r.ok) return { hata: r.hata || "eklenemedi" };
       await yazilariUygula(r.cevap.yazilar); const s = r.cevap.sonuc;
+      durumTazele(); anlikBellek = null;
       if (s.eklenen.length || s.cozuyor.length) gunlukEkle({ tur: "ogrenme", duzey: "öğrenme", baslik: "Sana " + (s.eklenen.length + s.cozuyor.length) + " ödev verdin", ayrinti: s.eklenen.length + " tanesini henüz çözemiyor, " + s.cozuyor.length + " tanesini zaten çözüyor" });
       return s;
     } finally { mesgul--; }
   }
-  async function soruSil(id) { const r = await iste("soruSil", { id }, 8000); if (r.ok) await yazilariUygula(r.cevap.yazilar); return r.ok && r.cevap.sonuc.ok; }
+  async function soruSil(id) { const r = await iste("soruSil", { id }, 8000); if (r.ok) { await yazilariUygula(r.cevap.yazilar); anlikBellek = null; durumTazele(); } return r.ok && r.cevap.sonuc.ok; }
   async function metinSil(id) { const r = await iste("metinSil", { id }, 8000); if (r.ok) await yazilariUygula(r.cevap.yazilar); }
   async function harita() { const r = await iste("harita", {}, 10000); return r.ok ? r.cevap : { dugumler: [], baglar: [] }; }
   const metinler = () => json(Z_ON + "hafiza/metinler.json", []);
@@ -566,7 +725,8 @@
   function ayarKaydet() { Depo.yaz(AYAR, JSON.stringify(C.ayar)); }
 
   Object.assign(C, {
-    _isciYenile: () => isciAc(), isciler: isciOzet, takilmalar: () => json(TAKILMALAR, []), karantina: () => karantina,
+    _isciYenile: () => isciAc(),
+    kanalOzeti, karakterDogur, kimlikYaz, noronVer, karakterSurumleri: id => json(KS(id), []), karakterSurumeDon, kisiGuncelle, isBirak, sorunDevam, durumTazele, isciler: isciOzet, takilmalar: () => json(TAKILMALAR, []), karantina: () => karantina,
     karantinadanCikar: ad => { karantina.araclar = karantina.araclar.filter(x => x !== ad); karantina.yontemler = karantina.yontemler.filter(x => x !== ad); karantinaKaydet(); for (const I of isciler) isciKapat(I, "karantina değişti"); anlikBellek = null; zihinYukle().then(() => isciSayisiniAyarla()); },
     _bekciSure: (t, e) => { TAKILMA_MS = t; EK_SURE_MS = e; },
     gucAyarla: g => { C.ayar.guc = g; ayarKaydet(); isciSayisiniAyarla(); }, cekirdekSayisi, GUC, ozellikDene, ozellikEkle, eklediklerin,
