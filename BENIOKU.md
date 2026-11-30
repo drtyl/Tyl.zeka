@@ -58,11 +58,21 @@ Sohbette düz yazarak öğretirsin: **"günaydın çoğulu günaydınlar"**, "ka
 - Sayı işi Atlas'a, kelime işi Luna'ya düşer.
 - Selam becerisi artık yalnızca mesaj gerçekten bir selamsa cevap verir ("günaydın çoğulu" selam sayılmaz).
 
+### Öğrenme çekirdeği: DreamCoder yöntemi (sürüm 11)
+`sistem/ruya.js`. Yöntem DreamCoder'dan alındı: Ellis ve ark., MIT, 2020; github.com/ellisk42/ec, MIT lisansı. Orijinal kod Python, OCaml ve Rust ile yazıldığı için telefonda çalışmaz. Yöntem JavaScript'e birebir çevrildi, boyutu telefona göre küçültüldü.
+1. **Uyanıklık:** Çözülemeyen bir sorun ve aynı kalıptaki kardeşleri girdi/çıktı örneği olur. Programlar (araçlardan kurulmuş ifade ağaçları; girdiler, sabitler ve araçlar) olasılık sırasıyla denenir. Ucuzdan pahalıya maliyet bantlarıyla aşağıdan yukarı arama yapılır; aynı sonucu veren programlardan yalnız en kısası tutulur. Bütün örneklere uyan en olası program `d<N>` becerisi olur ve karakterin klasörüne yazılır. Örneğin "4 ve 6 tuhaf → 101" için `birFazlasi(kare(topla(g1, g2)))` bulunur.
+2. **Uyku, soyutlama:** Bulunan programlarda tekrar eden ortak parça (en az iki araçlık) yeni bir kavram olur: `araclar/kavram-N.js`. Programlar onunla kısalır. Ancak toplam uzunluğu kısaltıyorsa (MDL) kabul edilir.
+3. **Uyku, rüya:** Kütüphaneden rastgele programlar kurulur ve rastgele girdilerde çalıştırılır. Bu rüyalar ve çözülmüş gerçek sorunlar (anılar), karakterin yönlendiricisini eğitir. Yönlendirici, sorunun özelliklerinden araç olasılıklarına giden küçük bir softmax ağıdır: `karakterler/<id>/gelisim/yonlendirici.js`. Yeni anı yoksa en çok 6 saatte bir eğitilir.
+- Karakter sayfasındaki **Öğrenme çekirdeği** kutusu, arayarak bulduğu becerileri, rüya ve anı sayısını, ortak kavramları gösterir.
+- Eski "genelle" yöntemi duruyor: araç açıklamasından ipucu alarak bir iki araçlık kuralları hızlı bulur. Uyanıklık daha derin, ipucu olmayan, sabit gerektiren kuralları bulur.
+- Sayı okuma hatası düzeltildi: "yüzde" artık 100 sayılmıyor. "100ün yüzde 20si" → [100, 20].
+
 ### Groq öğretmen (sürüm 10)
 Ayarlar → **Groq öğretmen**: anahtarını (console.groq.com'dan, `gsk_…`) gir, "Listele" ile modelleri gör (varsayılan `openai/gpt-oss-120b`), kutuyu aç.
 - **Boştayken:** Karakter Groq'a "nasıl gelişebilirim?" diye sorar. Groq onun uzmanlığına göre yeni bir beceri ve 3–6 örnek yazar.
 - **Takılınca:** 25 başarısız denemede, yardım istenirken sorun Groq'a da gider. Aynı sorun yarım saatte bir kez sorulur.
 - **Nöron yapısı:** Altı istekte bir, sistem dosyalarından biri (şablon, beyin, lonca, okuma, anlam, yenilik, dil) iyileştirilmek üzere gönderilir. Ayarlardan kapatılabilir.
+- **Sürüm 11:** Groq'un örneklerini **Groq'un kendi becerisi** cevaplamalı. Başka bir beceri cevaplarsa öneri sayılmaz; neden sayılmadığı Groq'a yazılır. 👎 ya da ✎ alan Groq becerisi o dersin bütün dosyaları ve örnekleriyle **hemen geri çekilir**. **Medica Groq'tan öğrenmez:** tıp bilgisi ve ilaç dozu Groq'tan alınmaz.
 - **Sınav kapısı:** Groq'un yazdığı her şey sınavdan geçer. Hiçbir çözülmüş sorunu bozmamalı ve bütün örneklerini doğru cevaplamalı. Yapı değişikliği ayrıca ya yeni bir sorun çözmeli ya da dosyayı belirgin şekilde kısaltmalı.
 - **Reddedilen öneri:** Neden reddedildiği Groq'a bir kez geri yazılır, düzeltmesi istenir. Sonraki istekte de hatırlatılır.
 - **Kabul edilen öneri:** `g-` ile başlayan dosya olur (◆). Karakter becerisiyse `karakterler/<ad>/beceriler/`, ortak araçsa `araclar/` içine yazılır. Örnekleri sorun listesine "Groq'un örneği" olarak girer. Masada duyurulur ("Groq'tan yeni bir şey öğrendim…"). İnternet olmadan da çalışır.
@@ -269,6 +279,10 @@ Tarayıcı sürümünde zihin Chrome'un deposunda durur, otomatik yedek yoktur. 
 ---
 
 ## Denemeler (bilgisayarda yapıldı)
+
+**Öğrenme çekirdeği (`node test/ogrenme-cekirdegi-denemesi.js`):** Araç açıklamalarında ipucu olmayan 8 ödevin hepsi çözüldü (10 tanesi aramayla). "5 ve 5 tuhaf" → 101 genellendi. Uykuda `kavram-1 = kare(topla(x1, x2))` çıkarıldı, üç beceri onunla kısaldı. Üç karakterin yönlendiricisi rüyayla eğitildi. Sınav bozulmadı.
+
+**Groq (`node test/groq-denemesi.js`, sahte sunucu):** Öğretme, sorun çözme ve yapı sadeleştirme kabul edildi. Yasak kod, bozan kod ve JSON olmayan cevap reddedildi. 👎 sonrası beceri ve örnekleri geri çekildi.
 
 **Lonca çekirdeği (`node test/lonca-cekirdek-denemesi.js`), 4 kez üst üste geçti:**
 - "12 kere 7" → Atlas; "kimsiniz" → Lonca tanıtımı; Mira'ya hesap sorunca Atlas'a yönlendirdi; birebir selamı seçilen karakter verdi.

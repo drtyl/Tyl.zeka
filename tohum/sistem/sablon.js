@@ -49,8 +49,50 @@ function aracCalistir(zincir, girdi) {
   }
   return v;
 }
-// Yapı türleri: "kod" (kendi calis fonksiyonu olan), "donusum" (tetik + argüman + araç zinciri)
+// ---------- PROGRAM (DreamCoder yöntemi): araçlardan kurulmuş bir ifade ağacı ----------
+// İfade: {v:i} i. girdi · {k:değer} sabit · {f:"araç", x:[ifade, …]} aracı uygula · {p:i} kavramın i. parametresi
+function programCalistir(e, girdi, par) {
+  if (!e || typeof e !== "object") return undefined;
+  if ("v" in e) return girdi[e.v];
+  if ("p" in e) return par ? par[e.p] : undefined;
+  if ("k" in e) return e.k;
+  const f = Z.araclar[e.f]; if (!f || !Array.isArray(e.x) || e.x.length !== f.length) return undefined;
+  const x = [];
+  for (const c of e.x) { const v = programCalistir(c, girdi, par); if (v === undefined || v === null || (typeof v === "number" && !isFinite(v))) return undefined; x.push(v); }
+  const r = f.apply(null, x);
+  return r === null || (typeof r === "number" && !isFinite(r)) ? undefined : r;
+}
+// Girdi çıkarıcılar: {s:i} mesajdaki i. sayı · {w:j} tetik dışındaki j. kelime (j<0: sondan) · {t:1} tırnak içi
+function girdiAl(g, a, kalan) {
+  if ("s" in g) return a.sayilar[g.s];
+  if ("w" in g) { const j = g.w < 0 ? kalan.length + g.w : g.w; return kalan[j]; }
+  if ("t" in g) return ARGUMANLAR.tirnakIci(a);
+  return undefined;
+}
+// Kavram: uykuda çözümlerden çıkarılmış yeni araç (birkaç aracın ortak birleşimi)
+const KAVRAMLAR = {};
+function kavram(k) {
+  if (!k || !k.ad || !k.govde || !Array.isArray(k.param)) return;
+  KAVRAMLAR[k.ad] = k;
+  const n = k.param.length;
+  const f = n === 1 ? function (a) { return programCalistir(k.govde, [], [a]); } : n === 2 ? function (a, b) { return programCalistir(k.govde, [], [a, b]); } : function () { return programCalistir(k.govde, [], Array.from(arguments)); };
+  Z.arac(k.ad, f, k.aciklama || k.ad);
+}
+// Yapı türleri: "kod" (kendi calis fonksiyonu olan), "donusum" (tetik + argüman + araç zinciri), "program" (DreamCoder yöntemiyle bulunan ifade)
 const YAPILAR = {
+  program(n) {
+    return function (a) {
+      if (tetikOrani(a, n.tetik) < TETIK_ORANI) return null;
+      if (typeof n.sayiSayisi === "number" && a.sayilar.length !== n.sayiSayisi) return null;
+      const kalan = kalanKelimeler(a, n.tetik), girdi = [];
+      for (const g of n.girdiler || []) { const v = girdiAl(g, a, kalan); if (v === undefined || v === "") return null; girdi.push(v); }
+      const v = programCalistir(n.program, girdi);
+      if (v === undefined) return null;
+      const s = Z.dil.yaz(v);
+      if (s === "" || s.length > 300) return null;
+      return { cevap: (n.onEk || "") + s + (n.sonEk || ""), guven: n.guven || DONUSUM_GUVEN };
+    };
+  },
   donusum(n) {
     return function (a) {
       if (tetikOrani(a, n.tetik) < TETIK_ORANI) return null;
@@ -65,8 +107,11 @@ const YAPILAR = {
 };
 Z.sablon = {
   TETIK_ORANI, KOK_ILE_ESLE, DONUSUM_GUVEN, ARGUMANLAR, YAPILAR, tetikOrani, kalanKelimeler, aracCalistir, itibar,
+  programCalistir, girdiAl, kavram, KAVRAMLAR,
   sar(n) {
-    const calis = n.calis || (YAPILAR[n.yapi] ? YAPILAR[n.yapi](n) : null);
+    // yapısı sonradan yüklenen bir dosyada tanımlıysa ilk çağrıda kurulur
+    let kurulu = null;
+    const calis = n.calis || (YAPILAR[n.yapi] ? YAPILAR[n.yapi](n) : n.yapi ? function (a, Z) { if (!kurulu && YAPILAR[n.yapi]) kurulu = YAPILAR[n.yapi](n); return kurulu ? kurulu.call(this, a, Z) : null; } : null);
     if (!calis) throw new Error(n.ad + ": çalışma biçimi yok");
     // hangi dosyadan geldi, hangi karakterin klasöründe (karakterler/<id>/...)
     const dosya = Z._dosya || null, km = /^karakterler\/([a-z0-9-]+)\//.exec(dosya || "");

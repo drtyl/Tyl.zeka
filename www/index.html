@@ -573,7 +573,9 @@ async function karakterSayfasi(id) {
     <div class="kart" style="margin-top:12px"><div>${esc(k.kisilik || "")}</div>${(k.anahtarlar || []).length ? `<div class="cipler" style="margin-top:8px">${k.anahtarlar.slice(0, 18).map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}<div class="dugmeler"><button class="dugme kucuk" id="kKimlik">Kimliği düzenle</button></div></div>
     <h2>Beceriler (${K.noronlar.length})</h2>
     <div class="kart" id="kBeceriler"></div>
-    <div class="dugmeler" style="margin-top:0"><button class="dugme ana kucuk" id="kBeceriEkle">＋ Beceri ekle (kod)</button><button class="dugme kucuk" id="kDusunmeEkle">＋ Düşünme ekle (kod)</button><button class="dugme kucuk" id="kGroq">◆ Groq'tan öğren</button></div><div id="kGroqSonuc"></div>
+    <div class="dugmeler" style="margin-top:0"><button class="dugme ana kucuk" id="kBeceriEkle">＋ Beceri ekle (kod)</button><button class="dugme kucuk" id="kDusunmeEkle">＋ Düşünme ekle (kod)</button>${id === "medica" ? "" : '<button class="dugme kucuk" id="kGroq">◆ Groq\'tan öğren</button>'}</div><div id="kGroqSonuc"></div>
+    <h2>Öğrenme çekirdeği</h2>
+    <div class="kart">${ogrenmeOzeti(id, K)}</div>
     <h2>Hafıza</h2>
     <div class="kart"><div>${h.cozdugu || 0} sorun çözdü · ${ba.iyi || 0} 👍 · ${ba.kotu || 0} 👎</div>
       ${(h.okuduklari || []).length ? `<div class="not" style="margin-top:6px">Okudukları: ${h.okuduklari.slice(-6).reverse().map(x => esc(x.baslik)).join(", ")}</div>` : ""}
@@ -603,9 +605,18 @@ async function karakterSayfasi(id) {
   const kd = $("kDosyalar");
   for (const y of K.dosyalar.sort()) { const d = document.createElement("div"); d.className = "dosya"; d.innerHTML = `<span>${esc(y.replace("karakterler/" + id + "/", ""))}</span><span>${boyutYaz((C.dosyaOku(y) || "").length)}</span>`; d.onclick = () => dosyaGoster(y); kd.appendChild(d); }
   $("kKimlik").onclick = () => kimlikFormu(K);
-  $("kGroq").onclick = async () => { const r = await C.groqSimdi(id); $("kGroqSonuc").innerHTML = r.hata ? `<div class="mesaj kotu">${esc(r.hata)} (Ayarlar → Groq öğretmen)</div>` : `<div class="mesaj iyi">${esc(k.ad)} Groq'a soruyor; sonucu Lonca masasında görürsün.</div>`; };
+  if ($("kGroq")) $("kGroq").onclick = async () => { const r = await C.groqSimdi(id); $("kGroqSonuc").innerHTML = r.hata ? `<div class="mesaj kotu">${esc(r.hata)} (Ayarlar → Groq öğretmen)</div>` : `<div class="mesaj iyi">${esc(k.ad)} Groq'a soruyor; sonucu Lonca masasında görürsün.</div>`; };
   $("kBeceriEkle").onclick = () => kodEkleyici({ baslik: k.ad + "'a beceri ekle", yolOn: "karakterler/" + id + "/beceriler/k-", sablon: SABLON_NORON, ornekli: true, sonra: () => karakterSayfasi(id) });
   $("kDusunmeEkle").onclick = () => kodEkleyici({ baslik: k.ad + "'a düşünme yöntemi ekle", yolOn: "karakterler/" + id + "/gelisim/k-", sablon: SABLON_DUSUNME, ornekli: false, aciklama: "Bu yöntem yalnızca " + (k.ad || id) + " çalışırken (ya da yardım ederken) kullanılır.", sonra: () => karakterSayfasi(id) });
+}
+// DreamCoder yöntemi: arayarak bulduğu beceriler, yönlendiricisinin rüyaları, ortak kavramlar
+function ogrenmeOzeti(id, K) {
+  let M = null; try { const m = /Z\.ruya\.model\([^,]+,\s*(\{[\s\S]*\})\);/.exec(C.dosyaOku("karakterler/" + id + "/gelisim/yonlendirici.js") || ""); if (m) M = JSON.parse(m[1]); } catch (e) {}
+  const bulunan = K.noronlar.filter(n => /^d\d+$/.test(n.ad)).length;
+  const kavram = C.dosyalar().filter(f => /^araclar\/kavram-\d+\.js$/.test(f.yol)).length;
+  return `<div>${bulunan ? bulunan + " beceriyi arayarak buldu" : "Henüz arayarak beceri bulmadı"} · Lonca'nın ortak ${kavram} kavramı var</div>
+    <div class="not" style="margin-top:6px">${M ? "Yönlendiricisi " + (M.ruya || 0) + " rüya ve " + (M.ani || 0) + " anıyla eğitildi" + (M.zaman ? " (son uyku " + esc(zamanYaz(M.zaman)) + ")" : "") + "; bir sorunda hangi araçları önce deneyeceğini bunlardan öğrendi." : "Yönlendiricisi henüz eğitilmedi; boştayken uyuyup rüya görünce eğitilir."}</div>
+    <div class="not" style="margin-top:6px">Uyanıkken sorunları arayarak çözer, uykuda çözümlerinin ortak parçalarından yeni kavramlar çıkarır, rüyada kendine sorular kurup yönlendiricisini eğitir (DreamCoder yöntemi).</div>`;
 }
 function noronSayfasi(n, sahip, karakterler) {
   const m = n.dosya ? C.dosyaOku(n.dosya) : null;
@@ -708,7 +719,7 @@ function dosyalarCiz(k) {
     k.insertAdjacentHTML("beforeend", `<div class="klasor">${kid ? avatar(kid, 22) + esc(KAR(kid).ad) : esc(KLASOR_AD[kl] || kl)}</div>`);
     for (const f of gr[kl].sort((a, b) => a.yol.localeCompare(b.yol))) {
       const d = document.createElement("div"); d.className = "dosya"; const ad = kid ? f.yol.replace(kl + "/", "") : f.yol.split("/").pop();
-      d.innerHTML = `<span>${esc(ad)}${/\/(e|z|c|d)\d+\.js$|kesif\d+\.js$/.test(f.yol) ? " ✦" : /\/k-[^/]+\.js$/.test(f.yol) ? " ★" : /\/g-[^/]+\.js$/.test(f.yol) ? " ◆" : ""}</span><span>${boyutYaz(f.boyut)}</span>`;
+      d.innerHTML = `<span>${esc(ad)}${/\/(e|z|c|d)\d+\.js$|kesif\d+\.js$|\/kavram-\d+\.js$|\/yonlendirici\.js$/.test(f.yol) ? " ✦" : /\/k-[^/]+\.js$/.test(f.yol) ? " ★" : /\/g-[^/]+\.js$/.test(f.yol) ? " ◆" : ""}</span><span>${boyutYaz(f.boyut)}</span>`;
       d.onclick = () => dosyaGoster(f.yol); k.appendChild(d);
     }
   }
@@ -877,7 +888,7 @@ function groqCiz(alanlar) {
     $("gAnahtar").value = ""; $("gAnahtar").placeholder = g.anahtarVar ? "kayıtlı (" + g.anahtarSon + ") — değiştirmek için yeni anahtar yaz" : "gsk_…";
   }
   $("gDurum").innerHTML = (!g.anahtarVar ? "Anahtar girilmedi." : !g.acik ? "Kapalı." : !C.ayar.evrim ? "Gelişme duraklatıldığı için bekliyor." : g.calisiyor ? "Groq'a soruluyor…" : "Hazır.") +
-    " Bugün " + g.bugun + "/" + g.gunluk + " istek · " + g.kabul + " öneri kabul edildi, " + g.red + " reddedildi" + (g.sira ? " · sırada " + g.sira : "") +
+    " Bugün " + g.bugun + "/" + g.gunluk + " istek · " + g.kabul + " öneri kabul edildi, " + g.red + " reddedildi" + (g.geriCekilen ? ", " + g.geriCekilen + " geri çekildi (👎)" : "") + (g.sira ? " · sırada " + g.sira : "") +
     (g.son ? " · son istek " + esc(zamanYaz(g.son)) : "") + (g.sonHata ? `<div class="mesaj kotu">${esc(g.sonHata)}</div>` : "");
 }
 C.on("groq", () => { if (bolum === "ayarlar") groqCiz(false); });

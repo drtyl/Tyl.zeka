@@ -63,6 +63,10 @@ Z.noron({ ad: "g-rakam-toplami", tur: "cevap", aciklama: "sayının rakamları t
       ls: JSON.stringify(localStorage).includes("gsk_deneme1234") };
   });
   console.log(JSON.stringify(c, null, 1));
+  // 👎 alan Groq becerisi geri çekilir
+  const geri = await p.evaluate(async () => { await Cekirdek.geriBildir({ id: "x", tur: "kotu", mesaj: "çiçek kaç sesli harf", cevap: "2", noron: "g-sesli-harf", karakter: "luna" });
+    return { var: Cekirdek.dosyalar().some(d => /g-sesli-harf/.test(d.yol)), sorular: (await Cekirdek.bilgi()).sinav.sorular.filter(q => /sesli harf/.test(q.mesaj) && q.kaynak === "groq").length, durum: Cekirdek.groqDurum().geriCekilen }; });
+  console.log("👎 sonrası geri çekme:", JSON.stringify(geri));
   console.log("yedekte anahtar:", await p.evaluate(() => { try { return JSON.stringify(Cekirdek.dosyalar()).includes("groq"); } catch (e) { return e.message; } }));
   await p.click('#nav button[data-b="sohbet"]'); await p.waitForTimeout(500); await p.screenshot({ path: process.argv[2] + "/G2-masa.png" });
   await p.click('#nav button[data-b="ayarlar"]'); await p.waitForTimeout(400); await p.evaluate(() => document.getElementById("groqKart").scrollIntoView()); await p.screenshot({ path: process.argv[2] + "/G3-ayar-sonra.png" });

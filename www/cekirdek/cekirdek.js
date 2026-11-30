@@ -2,7 +2,7 @@
 // Görevleri: zihni dosyalarından başlatmak, işçiyle konuşmak, kendini geliştirmesini sürdürmek,
 // her değişikliği kaydetmek (gelişim günlüğü), sürüm tutmak, bozulursa geri dönmek (güvenli açılış) ve yedek almak.
 (function (kok) {
-  const TOHUM_SURUM = 10;
+  const TOHUM_SURUM = 11;
   const Z_ON = "zihin/", GUNLUK = "cekirdek/gunluk.json", IST = "cekirdek/istatistik.json", SURUMLER = "cekirdek/surumler.json", ACILIS = "cekirdek/acilis.json", AYAR = "cekirdek/ayarlar.json";
   const json = (y, varsayilan) => { try { const s = Depo.oku(y); return s ? JSON.parse(s) : varsayilan; } catch (e) { return varsayilan; } };
   const bekle = ms => new Promise(r => setTimeout(r, ms));
@@ -266,6 +266,7 @@
       // sohbet kaydında işaretle
       const y = Z_ON + "sohbet/" + gun() + ".json", l = json(y, []), m = l.find(x => x.id === g.id);
       if (m) { m.geri = g.tur; if (g.dogru) m.dogru = g.dogru; Depo.yaz(y, JSON.stringify(l)); }
+      if (/^g-/.test(g.noron || "") && (g.tur === "kotu" || g.tur === "duzelt")) { try { await groqGeriCek(g); } catch (e) {} }
       const tur = { iyi: "👍 beğendin", kotu: "👎 beğenmedin", duzelt: "✎ doğrusunu öğrettin" }[g.tur];
       gunlukEkle({ tur: "ogrenme", duzey: "öğrenme", baslik: tur + ": \"" + kisalt(g.mesaj, 40) + "\"", ayrinti: g.dogru ? "Doğrusu: " + kisalt(g.dogru, 80) + " — sınav sorusu oldu; kural bulmaya çalışacağım." : g.tur === "kotu" ? "Bu cevabı bir daha vermemek sınavıma eklendi." : "Bu cevap sınavıma eklendi." });
       const s = await iste("bilgi", {}, 8000); if (s.ok) { durumGuncelle({ sinav: s.cevap.sinav }); C.durum.sorunlar = s.cevap.sorunlar; yay("durum", C.durum); }
@@ -744,7 +745,7 @@
   // Ekranda gösterilecek durum (anahtarın kendisi gösterilmez)
   function groqDurum() {
     const g = groqAyar(), bugun = new Date().toISOString().slice(0, 10);
-    return { acik: g.acik, anahtarVar: !!g.anahtar, anahtarSon: g.anahtar ? "…" + g.anahtar.slice(-4) : "", model: g.model, dakikada: g.dakikada, gunluk: g.gunluk, yapi: g.yapi, bugun: g.sayac.gun === bugun ? g.sayac.n : 0, sonHata: g.sonHata, son: g.son, kabul: g.kabul, red: g.red, sira: groqSira.length, calisiyor: groqCalisiyor };
+    return { geriCekilen: g.geriCekilen || 0, acik: g.acik, anahtarVar: !!g.anahtar, anahtarSon: g.anahtar ? "…" + g.anahtar.slice(-4) : "", model: g.model, dakikada: g.dakikada, gunluk: g.gunluk, yapi: g.yapi, bugun: g.sayac.gun === bugun ? g.sayac.n : 0, sonHata: g.sonHata, son: g.son, kabul: g.kabul, red: g.red, sira: groqSira.length, calisiyor: groqCalisiyor };
   }
   function groqAyarla(a) {
     const g = groqAyar();
@@ -794,8 +795,10 @@
     for (const x of aday) { if (!x) continue; try { const j = JSON.parse(x.trim()); if (j && typeof j === "object") return j; } catch (e) {} }
     return null;
   }
+  const GROQ_HARIC = ["medica"];   // tıp bilgisi Groq'tan alınmaz; Medica yalnızca senin öğrettiklerini kullanır
   function groqKuyruk(is) {
     if (!groqHazir() || groqSira.length >= 12) return false;
+    if (GROQ_HARIC.includes(is.karakter)) return false;
     const anahtar = is.tur + ":" + (is.karakter || "") + ":" + (is.sorun ? is.sorun.id : "");
     const g = groqAyar();
     if (is.tur === "sorun" && g.soruldu[is.sorun.id] && Date.now() - g.soruldu[is.sorun.id] < 30 * 60000) return false;   // aynı sorun yarım saatte bir
@@ -824,11 +827,15 @@ Yazdığın her dosya bir sınavdan geçer: daha önce doğru cevaplanan hiçbir
 API (dosyalar Z nesnesini kullanır):
 - Nöron: Z.noron({ ad: "g-ornek", tur: "cevap", aciklama: "kısa açıklama", calis(a) { ...; return { cevap: "metin", guven: 0.9 }; } })
   a.metin: küçük harfli mesaj; a.ham: özgün mesaj; a.kelimeler: kelime dizisi; a.kokler: kelime kökleri; a.sayilar: mesajdaki sayılar (Number dizisi); a.soru: soru mu.
-  YALNIZCA kendi konusu olan mesajlarda cevap ver; başka her mesajda null döndür (yoksa başka soruları bozarsın). Emin olduğunda guven 0.9.
+  Örnek: "Kalem kelimesinin tersi ne?" için a = {"ham":"Kalem kelimesinin tersi ne?","metin":"kalem kelimesinin tersi ne","kelimeler":["kalem","kelimesinin","tersi","ne"],"kokler":["kalem","kelime","ter","ne"],"sayilar":[],"soru":true}
+  "12 ile 3ün çarpımı kaç" için a.metin = "12 ile 3ün çarpımı kaç", a.sayilar = [12, 3] (sayılara yapışık ekler metinde kalır: "3ün").
+  YALNIZCA kendi konusu olan mesajlarda cevap ver; başka her mesajda null döndür (yoksa başka soruları bozarsın). Kendi konundaysan guven 0.95 ver.
+  Örneklerini MUTLAKA senin yazdığın nöron cevaplamalı; aynı mesaja başka bir beceri cevap veriyorsa ya senin tetikleyicin çalışmıyordur ya da o şey zaten biliniyordur.
 - Araç: Z.arac("g-ornek", function (x, y) { return ...; }, "kısa açıklama"); diğerleri Z.araclar["g-ornek"](x) ile kullanır.
 - Var olan araçlar Z.araclar içinde (liste aşağıda), Z.dil.yaz(sayı) sayıyı Türkçe biçimde yazar (12.5 → "12,5").
 - YASAK: fetch, ağ, zamanlayıcı, eval, Function, import, document, window, localStorage, postMessage. Döngüler küçük ve sınırlı olsun; kod saf ve hızlı olsun.
 - Cevaplar Türkçe, kısa ve net olsun.
+- Yalnızca kodla hesaplanabilen kurallar öğret (hesap, dil kuralları, dönüşümler). Ezber bilgi (nüfus, tarih, başkent) ve ASLA ilaç dozu, tıbbi bilgi ya da tedavi önerisi yazma.
 Cevabını YALNIZCA şu JSON olarak ver, başka hiçbir şey yazma:
 {"aciklama":"becerinin kısa adı, küçük harfle, ör. kelimedeki sesli harfleri sayma","dosyalar":{"<yol>":"<dosyanın tam içeriği>"},"ornekler":[{"mesaj":"kullanıcının yazacağı mesaj","beklenen":"nöronun vereceği cevabın tamamı ya da içindeki kesin söz"}]}`;
   async function groqBaglam(kid) {
@@ -894,8 +901,14 @@ Cevabını YALNIZCA şu JSON olarak ver, başka hiçbir şey yazma:
     const d = r.cevap;
     if (d.hatalar && d.hatalar.length) return red("kod çalışmadı: " + d.hatalar.join("; "));
     if (d.bozulan && d.bozulan.length) return red("çözülmüş şu soruları bozdu: " + d.bozulan.slice(0, 5).map(x => "“" + x + "”").join(", "));
+    // örneği Groq'un yazdığı beceri mi cevapladı? (başka bir beceri cevapladıysa ya tetiklenmedi ya da şey zaten biliniyor)
+    const yeniAdlar = []; for (const y in dosyalar) { const re = /Z\.noron\(\s*\{[\s\S]*?\bad\s*:\s*["'`]([^"'`]+)/g; let mm; while ((mm = re.exec(dosyalar[y]))) yeniAdlar.push(mm[1]); }
+    if (yeniAdlar.length && !yapiYol) {
+      const baskasi = (d.ornekler || []).filter(x => x.gecti && x.noron && !yeniAdlar.includes(x.noron) && !(hedef && x.mesaj === hedef.mesaj));
+      if (baskasi.length) return red("“" + baskasi[0].mesaj + "” örneğini senin becerin değil, Lonca'da zaten olan “" + baskasi[0].noron + "” becerisi cevapladı. Ya senin tetikleyicin bu mesajda çalışmıyor ya da bu şey zaten biliniyor; bilinmeyen yeni bir şey öğret");
+    }
     const kalan = (d.ornekler || []).filter(x => !x.gecti);
-    if (kalan.length) return red("şu örneklere yanlış cevap verdi: " + kalan.slice(0, 4).map(x => "“" + x.mesaj + "” → “" + x.cevap + "” (beklenen “" + x.beklenen + "”)").join("; "));
+    if (kalan.length) return red("şu örneklere yanlış cevap verdi: " + kalan.slice(0, 4).map(x => "“" + x.mesaj + "” → “" + x.cevap + "” (" + (x.noron ? "cevabı “" + x.noron + "” becerisi verdi" : "kimse cevaplamadı") + "; beklenen “" + x.beklenen + "”)").join("; ") + (yeniAdlar.length ? ". Senin becerinin güveni başka bir becerinin gerisinde kalıyorsa guven'i 0.95 yap." : ""));
     if (yapiYol && !(d.gecen > d.onceGecen || d.boyutFarki < -200)) return red("ne yeni bir soru çözdü ne de dosyayı belirgin şekilde sadeleştirdi");
     // kabul: yeni örnekler sorun olur (zaten var olan hedef sorun hariç)
     const eklenecek = ornekler.filter(x => !(hedef && x.mesaj === hedef.mesaj));
@@ -905,7 +918,9 @@ Cevabını YALNIZCA şu JSON olarak ver, başka hiçbir şey yazma:
     karakterSurumuKaydet(e.cevap.yazilar, "Groq öğretti: " + kisalt(j.aciklama || "", 80));
     await yazilariUygula(e.cevap.yazilar);
     try { await saglikDenetle(); } catch (x) { await surumeDon(once, "Groq'un önerisi zihni bozdu: " + x.message); return red("zihni bozdu: " + x.message); }
-    delete g.ret[retAnahtar]; g.kabul++; groqKaydet();
+    delete g.ret[retAnahtar]; g.kabul++;
+    if (!yapiYol) { g.dersler = g.dersler || {}; for (const y in dosyalar) g.dersler[y] = { dosyalar: Object.keys(dosyalar), karakter: kim, aciklama: j.aciklama || "", t: Date.now() }; }
+    groqKaydet();
     anlikBellek = null; durumTazele();
     const ornek = eklenecek[0] || (hedef ? { mesaj: hedef.mesaj, beklenen: hedef.beklenen } : null);
     const ac = kisalt(String(j.aciklama || "yeni bir beceri"), 160).replace(/\.$/, "");
@@ -924,11 +939,32 @@ Cevabını YALNIZCA şu JSON olarak ver, başka hiçbir şey yazma:
     if (g.yapi && groqSayac % 6 === 0) { const yol = GROQ_YAPI[(groqSayac / 6) % GROQ_YAPI.length | 0]; if (Depo.var(Z_ON + yol)) { groqKuyruk({ tur: "yapi", karakter: "nexsus", yol }); return; } }
     groqKuyruk({ tur: "ogret", karakter: kid });
   }
+  // 👎 ya da ✎ alan Groq becerisi hemen geri çekilir (o dersin bütün dosyaları ve örnekleri); nedeni Groq'a bir sonraki istekte söylenir
+  async function groqGeriCek(g) {
+    const ga = groqAyar(), b = await iste("bilgi", {}, 15000); if (!b.ok) return;
+    const n = b.cevap.noronlar.find(x => x.ad === g.noron); if (!n || !n.dosya) return;
+    const ders = (ga.dersler || {})[n.dosya], dosyalar = ders ? ders.dosyalar : [n.dosya], degisiklik = {};
+    for (const y of dosyalar) if (Depo.var(Z_ON + y)) degisiklik[y] = null;
+    if (!Object.keys(degisiklik).length) return;
+    const once = surumAl("Groq becerisi geri çekilmeden önce: " + g.noron);
+    const r = await iste("ekle", { degisiklik, ornekler: [], zorla: true, izin: "groq" }, 25000);
+    if (!r.ok || !r.cevap.sonuc.eklendi) return;
+    await yazilariUygula(r.cevap.yazilar);
+    try { await saglikDenetle(); } catch (x) { await surumeDon(once, "geri çekme zihni bozdu"); return; }
+    const kim = n.karakter || (ders && ders.karakter);
+    if (kim) ga.ret[kim] = kisalt("Öğrettiğin “" + g.noron + "” becerisi yanlış cevap verdi: “" + g.mesaj + "” → “" + g.cevap + "”" + (g.dogru ? " (doğrusu “" + g.dogru + "”)" : "") + "; geri çekildi.", 400);
+    for (const y of dosyalar) if (ga.dersler) delete ga.dersler[y];
+    ga.geriCekilen = (ga.geriCekilen || 0) + 1; groqKaydet();
+    anlikBellek = null; durumTazele();
+    gunlukEkle({ tur: "groq", duzey: "groq", karakter: kim || null, baslik: "Groq'un öğrettiği “" + g.noron + "” geri çekildi", ayrinti: "Yanlış cevap verdi: “" + kisalt(g.mesaj, 60) + "” → “" + kisalt(g.cevap, 60) + "”" });
+    if (kim) masaYaz(kim, "Groq'tan öğrendiğim “" + g.noron + "” yanlış çıktı; onu bıraktım.", { tur: "is" });
+  }
   async function groqSimdi(kid) {
     if (!groqAyar().anahtar) return { hata: "Önce Groq anahtarını gir." };
     const g = groqAyar();
     if (!g.acik || !C.ayar.evrim) return { hata: "Groq öğretmen ve gelişme açık olmalı." };
-    const l = (C.durum.karakterler || []).map(k => k.id);
+    if (kid && GROQ_HARIC.includes(kid)) return { hata: "Medica tıp bilgisini Groq'tan almaz; ona yalnızca sen öğretirsin." };
+    const l = (C.durum.karakterler || []).map(k => k.id).filter(k => !GROQ_HARIC.includes(k));
     const k = kid || l[Math.floor(Math.random() * l.length)];
     groqSonT = 0;
     return { tamam: groqKuyruk({ tur: "ogret", karakter: k }), karakter: k };

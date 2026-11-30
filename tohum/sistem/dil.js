@@ -49,7 +49,7 @@ function sayilar(s) {
   // yazıyla sayılar
   const kel = metin.split(/\s+/); let i = 0, konum = 0;
   const yazili = [];
-  const ilkKok = w => { w = w.split("'")[0]; for (const t of [BIRLER, ONLAR, { yüz: 100, bin: 1000 }]) for (const k in t) if (w === k || (w.startsWith(k) && w.length - k.length <= 3 && k.length >= 3)) return [k, t[k]]; return null; };
+  const ilkKok = w => { w = w.split("'")[0]; if (/^(yüzde|yüzdesi|yüzdelik|yüzdeki|binde)$/.test(w)) return null; for (const t of [BIRLER, ONLAR, { yüz: 100, bin: 1000 }]) for (const k in t) if (w === k || (w.startsWith(k) && w.length - k.length <= 3 && k.length >= 3)) return [k, t[k]]; return null; };
   while (i < kel.length) {
     let top = 0, ara = 0, var_ = false; const bas = konum;
     while (i < kel.length) {
