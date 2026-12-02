@@ -45,3 +45,13 @@ Z.noron({
     return null;
   }
 });
+
+// Ezber tarafından çağrılır: "X nedir cevap Y" / "X nedir Y" biçiminde bir tanım öğretilince kavramı kaydet.
+Z.bilgiOgret = function (soru, tanim) {
+  const s = /^(.+?)\s+(nedir|nedır|ne demek(?:tir)?|ne anlama gelir|kimdir|ne)$/i.exec(String(soru).trim().replace(/\?+\s*$/, ""));
+  if (!s) return null;
+  const kavram = s[1].trim();
+  if (/^(sen|ben|o|bu|şu|adım|ismim|saat|bugün|tarih)$/i.test(kavram)) return null;
+  Z.H.bilgiler[anahtar(kavram)] = String(tanim).trim();
+  return { kavram };
+};

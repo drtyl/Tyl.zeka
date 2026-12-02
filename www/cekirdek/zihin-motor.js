@@ -4,7 +4,7 @@
 // Hem uygulamanın işçisinde (zihin-isci.js) hem de bilgisayardaki testlerde (Node) çalışır.
 (function (kok) {
   const HAFIZA = { kaliplar: "hafiza/kaliplar.json", bilgiler: "hafiza/bilgiler.json", notlar: "hafiza/notlar.json", itibar: "hafiza/itibar.json",
-    sozluk: "hafiza/sozluk.json", durum: "hafiza/durum.json", kisi: "kisi/kullanici.json", metinler: "hafiza/metinler.json", iliskiler: "hafiza/iliskiler.json" };
+    sozluk: "hafiza/sozluk.json", durum: "hafiza/durum.json", kisi: "kisi/kullanici.json", metinler: "hafiza/metinler.json", iliskiler: "hafiza/iliskiler.json", ezber: "hafiza/ezber.json" };
   const SINAV = "sinav/sorular.json";
   const DEGISKEN_NORONLAR = ["zaman", "kendim", "seniTaniyorum", "notlar", "halin"];
   const YAZILABILIR = /^((noronlar|araclar|sistem)\/[\w\-.]+(\/[\w\-.]+)?|karakterler\/[a-z0-9-]+\/(beceriler|gelisim)\/[\w\-.]+)\.js$/;
@@ -35,7 +35,7 @@
     const H = {};
     for (const k in HAFIZA) { try { H[k] = JSON.parse(dosyalar[HAFIZA[k]] || "null"); } catch (e) { H[k] = null; } }
     H.kaliplar = H.kaliplar || []; H.bilgiler = H.bilgiler || {}; H.notlar = H.notlar || []; H.itibar = H.itibar || {};
-    H.sozluk = H.sozluk || {}; H.iliskiler = H.iliskiler || {}; H.durum = H.durum || {}; H.kisi = H.kisi || {}; H.metinler = H.metinler || [];
+    H.sozluk = H.sozluk || {}; H.iliskiler = H.iliskiler || {}; H.ezber = H.ezber || {}; H.durum = H.durum || {}; H.kisi = H.kisi || {}; H.metinler = H.metinler || [];
     H.karakterler = {};
     for (const y in dosyalar) { const m = KARAKTER_VERI.exec(y); if (!m) continue; let v = null; try { v = JSON.parse(dosyalar[y]); } catch (e) {} (H.karakterler[m[1]] = H.karakterler[m[1]] || {})[m[2]] = v || {}; }
     for (const id in H.karakterler) { const k = H.karakterler[id]; k.kimlik = k.kimlik || { id, ad: id }; k.uyeler = k.uyeler || { noronlar: [] }; k.uyeler.noronlar = k.uyeler.noronlar || []; k.hafiza = k.hafiza || {}; k.baglantilar = k.baglantilar || {}; }
@@ -565,6 +565,8 @@
         const m = String(x && x.mesaj || "").trim().slice(0, 200), c = String(x && x.cevap || "").trim().slice(0, 300);
         if (!m || !c) { hatali.push(m || c || "?"); continue; }
         if (sorular.some(q => q.adimlar.length === 1 && norm(q.adimlar[0][0]) === norm(m) && q.adimlar[0][1] !== null && norm(q.adimlar[0][1]) === norm(c))) { zaten.push(m); continue; }
+        // aynı metinli hazır (temel) soru varsa senin cevabını esas al — sen son sözü söylersin
+        for (const q of sorular) if (q.kaynak === "temel" && q.adimlar.length === 1 && norm(q.adimlar[0][0]) === norm(m)) q.adimlar[0][1] = c;
         sorular = sorular.filter(q => !(q.adimlar.length === 1 && norm(q.adimlar[0][0]) === norm(m) && (q.kaynak === "beğeni" || q.kaynak === "düzeltme" || q.kaynak === "ödev" || q.kaynak === "senin ödevin")));
         const q = { id: yeniId("k"), kaynak: "senin ödevin", adimlar: [[m, c]] };
         let gecer = false; try { gecer = soruSina(Z, H, q, durumNesnesi()); } catch (e) {}

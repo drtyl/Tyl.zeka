@@ -67,6 +67,16 @@ Sohbette düz yazarak öğretirsin: **"günaydın çoğulu günaydınlar"**, "ka
 - Eski "genelle" yöntemi duruyor: araç açıklamasından ipucu alarak bir iki araçlık kuralları hızlı bulur. Uyanıklık daha derin, ipucu olmayan, sabit gerektiren kuralları bulur.
 - Sayı okuma hatası düzeltildi: "yüzde" artık 100 sayılmıyor. "100ün yüzde 20si" → [100, 20].
 
+### Öğretmeyi kabul etme (sürüm 12) — en önemli düzeltme
+Artık bir soruyu ve cevabını AYNI mesajda, doğal biçimde yazabilirsin; soru sözü (kaçtır, nedir) içerse bile kabul edilir:
+- "40'ın 10'da biri kaçtır cevap 4"  ·  "kedi nedir cevap hayvan"  ·  "başkent nedir -> Ankara"  ·  "köpek nedir hayvan"  ·  "3 kere 4 = 12"
+Ne oluyor:
+1. **Ezber:** Cevabı AYNEN hatırlar (`hafiza/ezber.json`). "40'ın 10'da biri kaçtır" dersen "4" der. Öğrettiğin hiçbir şey kaybolmaz.
+2. **Çözülmüş sorun:** Öğrettiğin her şey sorun listesine çözülmüş olarak eklenir; "bekleyen sorun" olarak takılıp kalmaz. Aynı metinli hazır bir soru varsa senin cevabın esas alınır.
+3. **Genelleştirme:** Uyarsa kuralı da çıkarır. "40'ın 10'da biri → 4" tek örnekten "60'ın 10'da biri → 6", "90'ın 10'da biri → 9" olur (kesirler: yarısı, çeyreği, N'de biri, üçte ikisi…).
+Önceki sorun buydu: "kaçtır/nedir" içeren mesajlar "bu bir soru" sanılıp cevabın görmezden geliniyordu. Artık açık cevap verince (cevap / = / -> / ?) soru sözü olsa da öğretme sayılıyor.
+Ayrıca: "üç artı dört" gibi matematik işlemleri yanlışlıkla öğretme sanılmıyor; "200'ün yüzde 15'i" doğru okunuyor.
+
 ### Groq öğretmen (sürüm 10)
 Ayarlar → **Groq öğretmen**: anahtarını (console.groq.com'dan, `gsk_…`) gir, "Listele" ile modelleri gör (varsayılan `openai/gpt-oss-120b`), kutuyu aç.
 - **Boştayken:** Karakter Groq'a "nasıl gelişebilirim?" diye sorar. Groq onun uzmanlığına göre yeni bir beceri ve 3–6 örnek yazar.
