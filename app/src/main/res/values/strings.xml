@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad">Lonca</string>
+    <string name="atolye">Atölye</string>
+    <string name="erisim">Lonca\'nın ekrandakileri okumasını ve senin yerine dokunup yazmasını sağlar. Yalnızca kendi yazdığın kod isterse kullanılır. Parola alanları okunmaz.</string>
+</resources>
