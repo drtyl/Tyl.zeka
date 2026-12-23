@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,interactive-widget=resizes-content">
+<title>Atölye</title>
+<link rel="stylesheet" href="cm/codemirror.css"><link rel="stylesheet" href="cm/foldgutter.css"><link rel="stylesheet" href="cm/show-hint.css">
+<link rel="stylesheet" href="atolye.css">
+</head>
+<body>
+<header>
+  <button id="projeBtn" aria-label="Proje değiştir"><span id="projeAd">Atölye</span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  <button id="kaydetBtn" hidden>Kaydet</button>
+  <button id="calistirBtn" class="ana">Çalıştır</button>
+</header>
+<main>
+  <section id="s-dosyalar" class="acik">
+    <div class="arac"><button data-is="yeniDosya">Yeni dosya</button><button data-is="yeniKlasor">Yeni klasör</button><button data-is="yukle">Yükle</button><button data-is="ara">Ara</button></div>
+    <div id="agac"></div>
+  </section>
+  <section id="s-kod">
+    <div id="sekmeler"></div>
+    <div id="bulCubuk" hidden>
+      <div><input id="bulMetin" placeholder="Bul" autocapitalize="off" autocomplete="off" spellcheck="false"><button id="bulOnce" aria-label="Önceki">↑</button><button id="bulSonra" aria-label="Sonraki">↓</button><button id="bulKapat" aria-label="Kapat">✕</button></div>
+      <div><input id="degisMetin" placeholder="Şununla değiştir" autocapitalize="off" autocomplete="off" spellcheck="false"><button id="degisBir">Değiştir</button><button id="degisHepsi">Hepsi</button></div>
+      <p id="bulBilgi" role="status"></p>
+    </div>
+    <div id="hataCubuk" hidden role="status"></div>
+    <div id="editor"></div>
+    <div id="onizleme" hidden></div>
+    <div id="bosKod"><p>Açık dosya yok.</p><p class="s">Dosyalar bölümünden bir dosyaya dokun.</p></div>
+    <div id="tuslar" hidden></div>
+  </section>
+  <section id="s-konsol">
+    <div class="arac"><button data-is="konsolSuz" id="suzBtn">Yalnız hatalar</button><button data-is="konsolKopyala">Kopyala</button><button data-is="konsolTemizle">Temizle</button></div>
+    <div id="konsol"></div>
+    <form id="kosForm"><input id="kosMetin" placeholder="Çalışan uygulamada komut dene" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="ana">Dene</button></form>
+  </section>
+  <section id="s-kabuk"><div id="kabukIc"></div></section>
+</main>
+<nav>
+  <button data-s="dosyalar" aria-current="true">Dosyalar</button><button data-s="kod">Kod</button><button data-s="konsol">Konsol<i id="hataSay" hidden></i></button><button data-s="kabuk">Kabuk</button>
+</nav>
+<div id="perde" hidden><div id="pencere" role="dialog" aria-modal="true"></div></div>
+<div id="bilgi" role="status" hidden></div>
+<script src="cm/codemirror.js"></script>
+<script src="cm/m-xml.js"></script><script src="cm/m-javascript.js"></script><script src="cm/m-css.js"></script><script src="cm/m-htmlmixed.js"></script><script src="cm/m-markdown.js"></script><script src="cm/m-clike.js"></script><script src="cm/m-python.js"></script><script src="cm/m-shell.js"></script><script src="cm/m-yaml.js"></script>
+<script src="cm/matchbrackets.js"></script><script src="cm/closebrackets.js"></script><script src="cm/xml-fold.js"></script><script src="cm/closetag.js"></script><script src="cm/matchtags.js"></script><script src="cm/foldcode.js"></script><script src="cm/foldgutter.js"></script><script src="cm/brace-fold.js"></script><script src="cm/comment-fold.js"></script><script src="cm/searchcursor.js"></script><script src="cm/active-line.js"></script><script src="cm/comment.js"></script>
+<script src="cm/show-hint.js"></script><script src="cm/javascript-hint.js"></script><script src="cm/css-hint.js"></script><script src="cm/xml-hint.js"></script><script src="cm/html-hint.js"></script><script src="cm/anyword-hint.js"></script>
+<script src="ortak.js"></script><script src="dosyalar.js"></script><script src="editor.js"></script><script src="konsol.js"></script><script src="kabuk-sayfa.js"></script><script src="basla.js"></script>
+</body>
+</html>
