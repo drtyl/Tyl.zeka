@@ -1,16 +1,9 @@
 package com.drtyl.kabuk;
 
-import android.app.usage.UsageStats;
-import android.app.usage.UsageStatsManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
-import android.provider.Telephony;
-import android.telephony.SmsManager;
-import android.telephony.SmsMessage;
 import android.util.Base64;
 
 import org.json.JSONArray;
@@ -22,19 +15,14 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
-/** icerik.* (rehber, takvim, SMS, arama kaydı, galeri...), sms.*, kullanim.*, bildirimler.*, erisim.* */
+/** icerik.*: takvim ve galeri kayıtları */
 final class ModVeri {
     private ModVeri() {}
 
     private static final Map<String, String> KISA = new HashMap<>();
     static {
-        KISA.put("kisiler", "content://com.android.contacts/contacts");
-        KISA.put("telefonlar", "content://com.android.contacts/data/phones");
-        KISA.put("epostalar", "content://com.android.contacts/data/emails");
         KISA.put("takvimler", "content://com.android.calendar/calendars");
         KISA.put("etkinlikler", "content://com.android.calendar/events");
-        KISA.put("sms", "content://sms");
-        KISA.put("aramalar", "content://call_log/calls");
         KISA.put("resimler", "content://media/external/images/media");
         KISA.put("videolar", "content://media/external/video/media");
         KISA.put("sesler", "content://media/external/audio/media");
@@ -70,16 +58,6 @@ final class ModVeri {
         return v;
     }
 
-    static JSONArray smsCoz(Bundle b) throws JSONException {
-        JSONArray r = new JSONArray();
-        SmsMessage[] m = Telephony.Sms.Intents.getMessagesFromIntent(new android.content.Intent().putExtras(b));
-        if (m == null) return r;
-        Map<String, StringBuilder> p = new java.util.LinkedHashMap<>();
-        for (SmsMessage s : m) if (s != null) p.computeIfAbsent(String.valueOf(s.getOriginatingAddress()), z -> new StringBuilder()).append(s.getMessageBody());
-        for (Map.Entry<String, StringBuilder> e : p.entrySet()) r.put(new JSONObject().put("kimden", e.getKey()).put("metin", e.getValue().toString()));
-        return r;
-    }
-
     static void kur(Kopru k) {
         final Context c = k.uyg;
         k.is("icerik.sorgu", (a, x) -> {
@@ -113,34 +91,5 @@ final class ModVeri {
             try (java.io.InputStream g = c.getContentResolver().openInputStream(uri(a))) { if (g == null) throw new IOException("Açılamadı"); Depo.yaz(c, h, Ortak.hepsi(g), "içerik"); }
             return y;
         });
-
-        k.is("sms.gonder", (a, x) -> {
-            SmsManager m = Build.VERSION.SDK_INT >= 31 ? c.getSystemService(SmsManager.class) : eskiSms();
-            String t = Kopru.gerek(a, "metin"), n = Kopru.gerek(a, "kime");
-            m.sendMultipartTextMessage(n, null, m.divideMessage(t), null, null);
-            return null;
-        });
-        k.is("kullanim.ozet", (a, x) -> {
-            long s = System.currentTimeMillis();
-            JSONArray r = new JSONArray();
-            for (UsageStats u : c.getSystemService(UsageStatsManager.class).queryAndAggregateUsageStats(a.optLong("bas", s - 24L * 3600 * 1000), a.optLong("son", s)).values())
-                if (u.getTotalTimeInForeground() > 0) r.put(new JSONObject().put("paket", u.getPackageName()).put("sure", u.getTotalTimeInForeground()).put("sonKullanim", u.getLastTimeUsed()));
-            return r;
-        });
-
-        k.is("bildirimler.liste", (a, x) -> BildirimDinleyici.gerek().liste());
-        k.is("bildirimler.kapat", (a, x) -> { BildirimDinleyici.gerek().cancelNotification(Kopru.gerek(a, "anahtar")); return null; });
-        k.is("bildirimler.yanitla", (a, x) -> { BildirimDinleyici.gerek().yanitla(Kopru.gerek(a, "anahtar"), Kopru.gerek(a, "metin")); return null; });
-
-        k.ana("erisim.ekran", (a, x) -> ErisimServisi.gerek().ekran(a.optInt("enCok", 600)));
-        k.ana("erisim.bas", (a, x) -> ErisimServisi.gerek().bas(a));
-        k.ana("erisim.yaz", (a, x) -> ErisimServisi.gerek().yaz(a, Kopru.gerek(a, "metin")));
-        k.ana("erisim.kaydir", (a, x) -> ErisimServisi.gerek().kaydir(a));
-        k.ana("erisim.dokun", (a, x) -> { ErisimServisi.gerek().hareket((float) a.getDouble("x"), (float) a.getDouble("y"), (float) a.optDouble("x2", a.getDouble("x")), (float) a.optDouble("y2", a.getDouble("y")), a.optLong("ms", 60), x); return Kopru.SONRA; });
-        k.ana("erisim.tus", (a, x) -> ErisimServisi.gerek().tus(Kopru.gerek(a, "ad")));
-        k.is("erisim.olaylar", (a, x) -> { ErisimServisi.olaylariAc(a.optBoolean("ac", true)); return null; });
     }
-
-    @SuppressWarnings("deprecation")
-    private static SmsManager eskiSms() { return SmsManager.getDefault(); }
 }

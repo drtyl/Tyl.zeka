@@ -11,7 +11,7 @@
 
    Bu iki dosyayı depoya **yükleme**. Telefonda ve başka bir yerde sakla: kaybolursa yeni kabuk eskisinin üstüne kurulamaz.
 3. **Actions > Kabuk derle > Run workflow**. Bitince **Releases** sayfasından APK'yı indirip kur.
-4. Play Protect uyarabilir: çok izin istiyor ve mağazadan gelmiyor.
+4. Play Protect uyarabilir: uygulama mağazadan gelmiyor.
 5. İlk iş: Atölye > Yeni proje > **Kabuk sınaması** > Çalıştır. Neyin çalıştığını telefonunda tek tek gösterir.
 
 ## Kullanım
@@ -66,6 +66,10 @@ C++ tarafının tanımlaması gereken işlevler `YerliKopru.java` içinde yazıl
 ## Ne zaman yeniden kurmak gerekir?
 
 Yalnızca kabuğun kendisi değişirse: simge, ad, yeni bir Android izni ya da kabuktaki bir hata. Yeni kabuk eskisinin üstüne kurulur, projelerin durur.
+
+## Bilerek olmayan izinler
+
+SMS, arama kaydı, rehber, erişilebilirlik, bildirim okuma, üstte görünme, uygulama kurma, bütün dosyalar. Casus yazılımlar bunları kullandığı için banka uygulamaları bu izinleri taşıyan bir uygulamayı tehlikeli sayar. Lonca bu yüzden başka uygulamaların ekranını okuyup kullanamaz.
 
 ## Kullanılan kaynak
 

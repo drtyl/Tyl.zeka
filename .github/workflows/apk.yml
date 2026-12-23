@@ -29,6 +29,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Eski kabuktan kalan dosyaları temizle
+        run: rm -f app/src/main/java/com/drtyl/kabuk/ErisimServisi.java app/src/main/java/com/drtyl/kabuk/BildirimDinleyici.java app/src/main/java/com/drtyl/kabuk/Eklenti.java app/src/main/res/xml/erisim.xml
       - name: Derle
         env:
           ANAHTAR_YOLU: ${{ runner.temp }}/kabuk.p12

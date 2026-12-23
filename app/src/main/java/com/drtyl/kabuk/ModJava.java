@@ -25,10 +25,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import dalvik.system.DexClassLoader;
-
 /**
- * java.*, eklenti.*, yerli.*: kabukta hazır komutu olmayan her şey için kapı.
+ * java.*, yerli.*: kabukta hazır komutu olmayan her şey için kapı.
  * Android'in bütün açık sınıfları buradan kullanılabilir. Nesneler sayfaya {"$": numara} olarak gider.
  * Sayfadan gelen özel değerler:
  *   {"$": n}              daha önce dönen nesne        {"$ad": "ekran" | "uygulama" | "web"}  hazır nesneler
@@ -39,8 +37,7 @@ final class ModJava {
     private final Kopru k;
     private final Map<Integer, Object> nesneler = new ConcurrentHashMap<>();
     private final AtomicInteger sayac = new AtomicInteger();
-    private volatile ClassLoader yukleyici = ModJava.class.getClassLoader();
-    private final Map<String, Eklenti> eklentiler = new ConcurrentHashMap<>();
+    private final ClassLoader yukleyici = ModJava.class.getClassLoader();
     private static final Set<String> YERLI = new HashSet<>();
 
     private ModJava(Kopru k) { this.k = k; }
@@ -72,18 +69,12 @@ final class ModJava {
             return new JSONObject().put("sinif", s.getName()).put("yontemler", new JSONArray(y)).put("alanlar", new JSONArray(f));
         });
 
-        k.is("eklenti.yukle", (a, x) -> m.eklenti(a));
-        k.is("eklenti.cagir", (a, x) -> {
-            Eklenti e = m.eklentiler.get(Kopru.gerek(a, "ad"));
-            if (e == null) throw new IOException("Eklenti yüklü değil: " + a.optString("ad"));
-            return e.cagir(Kopru.gerek(a, "komut"), a.optString("veri", ""));
-        });
         k.is("yerli.yukle", (a, x) -> m.yerli(a));
         k.is("yerli.cagir", (a, x) -> { if (YERLI.isEmpty()) throw new IOException("Önce bir .so yükle"); return YerliKopru.cagir(Kopru.gerek(a, "ad"), a.optString("veri", "")); });
         k.is("yerli.surum", (a, x) -> { if (YERLI.isEmpty()) return null; return YerliKopru.surum(); });
     }
 
-    private void kapanisaYaz() { k.kapaninca(() -> { nesneler.clear(); for (Eklenti e : eklentiler.values()) try { e.dur(); } catch (Throwable ignored) {} eklentiler.clear(); }); }
+    private void kapanisaYaz() { k.kapaninca(() -> { nesneler.clear(); }); }
 
     /** "ana": true ise ekran iş parçacığında çalışır (görünümler için gerekli). */
     private Object kos(JSONObject a, Fis f) throws Throwable {
@@ -308,23 +299,6 @@ final class ModJava {
         if (!h.isFile() || h.length() != f.length()) { if (h.exists()) h.delete(); Ortak.kopyala(f, h); }
         h.setReadOnly();                                          // Android 14+: yazılabilir kod yüklenmez
         return h;
-    }
-
-    private Object eklenti(JSONObject a) throws Throwable {
-        File h = kopya(a, "dex");
-        DexClassLoader l = new DexClassLoader(h.getPath(), null, k.uyg.getApplicationInfo().nativeLibraryDir, yukleyici);
-        yukleyici = l;
-        String s = a.optString("sinif", "");
-        if (s.isEmpty()) return null;                             // yalnızca sınıfları java.* için ekle
-        Object o = l.loadClass(s).getDeclaredConstructor().newInstance();
-        if (!(o instanceof Eklenti)) throw new IOException(s + " Eklenti kalıbına uymuyor");
-        String ad = a.optString("ad", s);
-        if (eklentiler.isEmpty() && nesneler.isEmpty()) kapanisaYaz();
-        Eklenti e = (Eklenti) o;
-        e.basla(k.ekran != null ? k.ekran : k.c, (n, v) -> { try { k.olay("eklenti", new JSONObject().put("eklenti", ad).put("ad", n).put("veri", v)); } catch (JSONException ignored) {} });
-        Eklenti eski = eklentiler.put(ad, e);
-        if (eski != null) eski.dur();
-        return ad;
     }
 
     private Object yerli(JSONObject a) throws IOException {

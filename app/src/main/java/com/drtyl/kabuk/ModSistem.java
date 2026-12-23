@@ -236,7 +236,6 @@ final class ModSistem {
                 else if (v instanceof Boolean || v instanceof Integer || v instanceof Long || v instanceof String) o.put(n, v);
                 else if (v instanceof Number) { double d = ((Number) v).doubleValue(); o.put(n, Double.isNaN(d) || Double.isInfinite(d) ? String.valueOf(d) : (Object) d); }
                 else if (v.getClass().isArray() || v instanceof Iterable) {
-                    if (n.equals("pdus")) { o.put("sms", ModVeri.smsCoz(b)); continue; }
                     JSONArray r = new JSONArray();
                     if (v instanceof Iterable) for (Object e : (Iterable<?>) v) r.put(String.valueOf(e));
                     else for (int i = 0; i < Math.min(2000, java.lang.reflect.Array.getLength(v)); i++) r.put(String.valueOf(java.lang.reflect.Array.get(v, i)));
